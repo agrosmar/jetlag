@@ -1,6 +1,7 @@
 **
 !dist/**
 !resources/**
+!images/icon.png
 !package.json
 !README.md
 !NOTICE.md

@@ -3,13 +3,17 @@
   "displayName": "Jetlag — IntelliJ-style commit & diff",
   "description": "The cure for switching from JetBrains IDEs to VS Code: an IntelliJ-style commit tool window, side-by-side diff viewer (same comparison engine, colors and scrolling) and VCS shortcuts for VS Code.",
   "version": "0.1.1",
-  "publisher": "adiel-local",
+  "publisher": "agrosmar",
+  "icon": "images/icon.png",
+  "galleryBanner": { "color": "#1b2a5c", "theme": "dark" },
+  "keywords": ["intellij", "jetbrains", "git", "commit", "push", "diff", "keymap", "side by side diff"],
+  "homepage": "https://github.com/agrosmar/jetlag#readme",
+  "bugs": { "url": "https://github.com/agrosmar/jetlag/issues" },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/agrosmar/jetlag.git"
   },
-  "private": true,
   "engines": {
     "vscode": "^1.95.0"
   },

@@ -9,6 +9,14 @@ of JetBrains s.r.o. See [NOTICE.md](NOTICE.md) for the code and icons derived fr
 The goal is that the Git workflow feels the same in both editors: the same keys, a commit window with checkboxes,
 and a diff that shows exactly what IntelliJ would show.
 
+![The Push Commits window](images/push.png)
+
+![The diff viewer](images/diff.png)
+
+## Install
+
+Search for **Jetlag** in the Extensions view of VS Code, or build it yourself (see [Build and install](#build-and-install)).
+
 ## What is in it
 
 **Commit tool window** (`Ctrl+K`, `Alt+0`) — changes and unversioned files with checkboxes, commit message,

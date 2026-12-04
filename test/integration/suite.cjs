@@ -25,7 +25,7 @@ exports.run = async function run() {
     const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
     const git = (...args) => cp.execFileSync('git', args, { cwd: root, encoding: 'utf8' });
 
-    const ext = vscode.extensions.getExtension('adiel-local.jetlag');
+    const ext = vscode.extensions.getExtension('agrosmar.jetlag');
     assert.ok(ext, 'extension is installed');
     const api = await ext.activate();
     step('activated');
