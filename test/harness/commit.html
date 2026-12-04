@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<!-- Stand-alone harness for the commit tool window webview. Query: ?theme=dark|light&repos=1|2 -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="../../dist/commit.css">
+<style id="vars"></style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const theme = q.get('theme') || 'dark';
+document.body.className = theme === 'dark' ? 'vscode-dark' : 'vscode-light';
+const dark = {
+  '--vscode-font-family': '"Segoe UI", sans-serif', '--vscode-font-size': '13px', '--vscode-foreground': '#cccccc',
+  '--vscode-descriptionForeground': '#9d9d9d', '--vscode-list-hoverBackground': '#2a2d2e',
+  '--vscode-list-activeSelectionBackground': '#04395e', '--vscode-list-activeSelectionForeground': '#ffffff',
+  '--vscode-list-inactiveSelectionBackground': '#37373d', '--vscode-input-background': '#313131', '--vscode-input-foreground': '#cccccc',
+  '--vscode-input-placeholderForeground': '#989898', '--vscode-toolbar-hoverBackground': 'rgba(90,93,94,0.31)', '--vscode-errorForeground': '#f85149',
+};
+const light = {
+  '--vscode-font-family': '"Segoe UI", sans-serif', '--vscode-font-size': '13px', '--vscode-foreground': '#3b3b3b',
+  '--vscode-descriptionForeground': '#717171', '--vscode-list-hoverBackground': '#f2f2f2',
+  '--vscode-list-activeSelectionBackground': '#e8e8e8', '--vscode-list-activeSelectionForeground': '#000000',
+  '--vscode-list-inactiveSelectionBackground': '#e4e6f1', '--vscode-input-background': '#ffffff', '--vscode-input-foreground': '#3b3b3b',
+  '--vscode-input-placeholderForeground': '#767676', '--vscode-toolbar-hoverBackground': 'rgba(184,184,184,0.31)', '--vscode-errorForeground': '#f85149',
+};
+const vars = theme === 'dark' ? dark : light;
+document.getElementById('vars').textContent = 'body{background:' + (theme === 'dark' ? '#181818' : '#f8f8f8') + ';' +
+  Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') + '}';
+
+const mk = (root, path, status) => ({ key: root + '\u0000' + path, root, path, status });
+const repoA = { root: 'C:/git/demo-infra', name: 'demo-infra', branch: 'feature/nat-gateway', changes: [
+  mk('C:/git/demo-infra', 'network/cluster/main.tf', 'modified'),
+  mk('C:/git/demo-infra', 'network/vpc/nat.tf', 'added'),
+  mk('C:/git/demo-infra', 'network/vpc/old_routes.tf', 'deleted'),
+  mk('C:/git/demo-infra', 'network/variables.tf', 'modified'),
+  mk('C:/git/demo-infra', 'README.md', 'conflict'),
+  mk('C:/git/demo-infra', 'notes/todo.txt', 'unversioned'),
+  mk('C:/git/demo-infra', 'scratch.sh', 'unversioned'),
+] };
+const repoB = { root: 'C:/git/demo-charts', name: 'demo-charts', branch: 'dev', changes: [
+  mk('C:/git/demo-charts', 'gateway/main.tf', 'modified'),
+  mk('C:/git/demo-charts', 'gateway/values.yaml', 'modified'),
+] };
+const repos = q.get('repos') === '2' ? [repoA, repoB] : [repoA];
+const posted = [];
+window.acquireVsCodeApi = () => ({
+  getState: () => ({ collapsed: [] }),
+  setState() {},
+  postMessage(m) {
+    posted.push(m);
+    if (m.type === 'ready') {
+      if (q.get('test') === '1') setTimeout(interact, 300);
+      window.postMessage({ type: 'state', state: {
+        repos, included: repoA.changes.slice(0, 2).map(c => c.key), message: 'One NAT gateway per AZ\n\nPre-allocated EIPs are imported.',
+        amend: false, busy: false, error: q.get('error') || '',
+      } }, '*');
+    }
+  },
+});
+
+// ?test=1: click through the tree like a user and report which messages reach the extension.
+function interact() {
+  const out = [];
+  const expect = (name, ok) => out.push((ok ? 'ok   ' : 'FAIL ') + name);
+  const rowsEl = () => [...document.querySelectorAll('.row.file')];
+  const since = n => posted.slice(n);
+  const mainKey = repoA.changes[0].key;
+  const oldKey = repoA.changes[2].key;
+
+  let n = posted.length;
+  rowsEl()[0].querySelector('.name').click();
+  let got = since(n);
+  expect('click selects the file', got.some(m => m.type === 'selection' && m.keys.length === 1 && m.keys[0] === mainKey));
+  expect('click asks for a preview of that file', got.some(m => m.type === 'showDiff' && m.key === mainKey && m.preview === true));
+  expect('clicked row is marked selected', rowsEl()[0].classList.contains('selected'));
+
+  n = posted.length;
+  rowsEl()[0].querySelector('.name').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  got = since(n);
+  expect('double click opens the diff', got.some(m => m.type === 'showDiff' && m.key === mainKey && !m.preview));
+
+  n = posted.length;
+  rowsEl()[2].querySelector('.cb').click();
+  got = since(n);
+  expect('checkbox includes the file', got.some(m => m.type === 'include' && m.included === true && m.keys.length === 1 && m.keys[0] === oldKey));
+  expect('checkbox is shown checked', rowsEl()[2].querySelector('.cb').checked);
+
+  n = posted.length;
+  const key = (k, extra = {}) => document.getElementById('tree').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }));
+  key('ArrowDown');
+  got = since(n);
+  expect('arrow down moves the selection', got.some(m => m.type === 'selection' && m.keys[0] === repoA.changes[1].key));
+  n = posted.length;
+  key('d', { ctrlKey: true });
+  expect('Ctrl+D opens the diff', since(n).some(m => m.type === 'showDiff' && m.key === repoA.changes[1].key && !m.preview));
+  n = posted.length;
+  key(' ');
+  expect('Space toggles the checkbox', since(n).some(m => m.type === 'include' && m.keys[0] === repoA.changes[1].key && m.included === false));
+  n = posted.length;
+  key('F4');
+  expect('F4 jumps to source', since(n).some(m => m.type === 'jumpToSource' && m.key === repoA.changes[1].key));
+
+  n = posted.length;
+  document.querySelector('.row.group .cb').click();
+  expect('group checkbox includes all its files', since(n).some(m => m.type === 'include' && m.keys.length === 5));
+
+  n = posted.length;
+  document.getElementById('commit').click();
+  expect('Commit button', since(n).some(m => m.type === 'commit' && m.push === false));
+  n = posted.length;
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, altKey: true, bubbles: true }));
+  expect('Ctrl+Alt+K commits and pushes', since(n).some(m => m.type === 'commit' && m.push === true));
+
+  const ctx = JSON.parse(rowsEl()[0].dataset.vscodeContext);
+  expect('context menu data carries the real key', ctx.key === mainKey && ctx.webviewSection === 'file');
+
+  const failed = out.filter(l => l.startsWith('FAIL')).length;
+  const pre = document.createElement('pre');
+  pre.id = 'result';
+  pre.textContent = ['COMMIT VIEW ' + (failed ? 'FAILED' : 'PASSED') + ': ' + out.length + ' checks, ' + failed + ' failures', ...out].join(String.fromCharCode(10));
+  document.body.appendChild(pre);
+}
+</script>
+<script src="../../dist/commit.js"></script>
+</body>
+</html>

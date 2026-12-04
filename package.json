@@ -1,0 +1,390 @@
+{
+  "name": "jetlag",
+  "displayName": "Jetlag — IntelliJ-style commit & diff",
+  "description": "The cure for switching from JetBrains IDEs to VS Code: an IntelliJ-style commit tool window, side-by-side diff viewer (same comparison engine, colors and scrolling) and VCS shortcuts for VS Code.",
+  "version": "0.1.1",
+  "publisher": "adiel-local",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agrosmar/jetlag.git"
+  },
+  "private": true,
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Keymaps"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "jetlag",
+          "title": "Commit",
+          "icon": "resources/activity-commit.svg"
+        }
+      ]
+    },
+    "views": {
+      "jetlag": [
+        {
+          "type": "webview",
+          "id": "jetlag.commitView",
+          "name": "Commit"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "jetlag.commit",
+        "title": "Commit…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.focusCommit",
+        "title": "Show Commit Tool Window",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.push",
+        "title": "Push…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.update",
+        "title": "Update Project…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.fetch",
+        "title": "Fetch",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.rollback",
+        "title": "Rollback…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.showDiff",
+        "title": "Show Diff",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.compareWithBranch",
+        "title": "Compare with Branch or Tag…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.compareWithRevision",
+        "title": "Compare with Revision…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.showHistory",
+        "title": "Show History",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.branches",
+        "title": "Branches…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.vcsPopup",
+        "title": "VCS Operations Popup…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.showLog",
+        "title": "Show Git Log",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.refresh",
+        "title": "Refresh",
+        "category": "Jetlag",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "jetlag.diff.next",
+        "title": "Next Difference",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.diff.prev",
+        "title": "Previous Difference",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.diff.nextFile",
+        "title": "Compare Next File",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.diff.prevFile",
+        "title": "Compare Previous File",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.diff.applyLeft",
+        "title": "Accept Left Side (Revert Change)",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.diff.jumpToSource",
+        "title": "Jump to Source",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.view.showDiff",
+        "title": "Show Diff"
+      },
+      {
+        "command": "jetlag.view.jumpToSource",
+        "title": "Jump to Source"
+      },
+      {
+        "command": "jetlag.view.rollback",
+        "title": "Rollback…"
+      },
+      {
+        "command": "jetlag.view.addToVcs",
+        "title": "Add to VCS"
+      },
+      {
+        "command": "jetlag.view.delete",
+        "title": "Delete…"
+      },
+      {
+        "command": "jetlag.view.showHistory",
+        "title": "Show History"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "jetlag.commit",
+        "key": "ctrl+k"
+      },
+      {
+        "command": "jetlag.push",
+        "key": "ctrl+shift+k"
+      },
+      {
+        "command": "jetlag.update",
+        "key": "ctrl+t"
+      },
+      {
+        "command": "jetlag.rollback",
+        "key": "ctrl+alt+z"
+      },
+      {
+        "command": "jetlag.vcsPopup",
+        "key": "alt+`"
+      },
+      {
+        "command": "jetlag.branches",
+        "key": "ctrl+shift+`"
+      },
+      {
+        "command": "jetlag.showLog",
+        "key": "alt+9"
+      },
+      {
+        "command": "jetlag.focusCommit",
+        "key": "alt+0"
+      },
+      {
+        "command": "workbench.action.editor.nextChange",
+        "key": "ctrl+alt+shift+down",
+        "when": "editorTextFocus && !textCompareEditorActive"
+      },
+      {
+        "command": "workbench.action.editor.previousChange",
+        "key": "ctrl+alt+shift+up",
+        "when": "editorTextFocus && !textCompareEditorActive"
+      },
+      {
+        "command": "jetlag.diff.next",
+        "key": "f7",
+        "when": "activeWebviewPanelId == 'jetlag.diff'"
+      },
+      {
+        "command": "jetlag.diff.prev",
+        "key": "shift+f7",
+        "when": "activeWebviewPanelId == 'jetlag.diff'"
+      },
+      {
+        "command": "jetlag.diff.nextFile",
+        "key": "alt+shift+right",
+        "when": "activeWebviewPanelId == 'jetlag.diff'"
+      },
+      {
+        "command": "jetlag.diff.prevFile",
+        "key": "alt+shift+left",
+        "when": "activeWebviewPanelId == 'jetlag.diff'"
+      },
+      {
+        "command": "jetlag.diff.applyLeft",
+        "key": "ctrl+alt+r",
+        "when": "activeWebviewPanelId == 'jetlag.diff'"
+      },
+      {
+        "command": "jetlag.diff.jumpToSource",
+        "key": "f4",
+        "when": "activeWebviewPanelId == 'jetlag.diff'"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "jetlag.menu",
+        "label": "Git (Jetlag)"
+      }
+    ],
+    "menus": {
+      "jetlag.menu": [
+        {
+          "command": "jetlag.commit",
+          "group": "1_commit@1"
+        },
+        {
+          "command": "jetlag.showDiff",
+          "group": "2_diff@1"
+        },
+        {
+          "command": "jetlag.compareWithRevision",
+          "group": "2_diff@2"
+        },
+        {
+          "command": "jetlag.compareWithBranch",
+          "group": "2_diff@3"
+        },
+        {
+          "command": "jetlag.showHistory",
+          "group": "3_history@1"
+        },
+        {
+          "command": "jetlag.rollback",
+          "group": "4_rollback@1"
+        },
+        {
+          "command": "jetlag.push",
+          "group": "5_remote@1"
+        },
+        {
+          "command": "jetlag.update",
+          "group": "5_remote@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "submenu": "jetlag.menu",
+          "group": "7_modification@9"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "jetlag.menu",
+          "group": "9_cutcopypaste@9"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "submenu": "jetlag.menu",
+          "group": "3_open@9"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "jetlag.refresh",
+          "when": "view == jetlag.commitView",
+          "group": "navigation@1"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "jetlag.view.showDiff",
+          "when": "webviewId == 'jetlag.commitView' && webviewSection == 'file'",
+          "group": "1_diff@1"
+        },
+        {
+          "command": "jetlag.view.jumpToSource",
+          "when": "webviewId == 'jetlag.commitView' && webviewSection == 'file'",
+          "group": "1_diff@2"
+        },
+        {
+          "command": "jetlag.view.rollback",
+          "when": "webviewId == 'jetlag.commitView' && webviewSection == 'file' && fileKind == 'tracked'",
+          "group": "2_change@1"
+        },
+        {
+          "command": "jetlag.view.addToVcs",
+          "when": "webviewId == 'jetlag.commitView' && webviewSection == 'file' && fileKind == 'unversioned'",
+          "group": "2_change@2"
+        },
+        {
+          "command": "jetlag.view.delete",
+          "when": "webviewId == 'jetlag.commitView' && webviewSection == 'file'",
+          "group": "2_change@3"
+        },
+        {
+          "command": "jetlag.view.showHistory",
+          "when": "webviewId == 'jetlag.commitView' && webviewSection == 'file' && fileKind == 'tracked'",
+          "group": "3_history@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "jetlag.view.showDiff",
+          "when": "false"
+        },
+        {
+          "command": "jetlag.view.jumpToSource",
+          "when": "false"
+        },
+        {
+          "command": "jetlag.view.rollback",
+          "when": "false"
+        },
+        {
+          "command": "jetlag.view.addToVcs",
+          "when": "false"
+        },
+        {
+          "command": "jetlag.view.delete",
+          "when": "false"
+        },
+        {
+          "command": "jetlag.view.showHistory",
+          "when": "false"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test:engine": "node test/engine/golden.test.ts",
+    "package": "node esbuild.mjs --production && vsce package --no-dependencies",
+    "test:integration": "node test/integration/run.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "1.95.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.24.2",
+    "monaco-editor": "0.52.2",
+    "typescript": "^5.7.2"
+  }
+}

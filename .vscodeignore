@@ -1,0 +1,8 @@
+**
+!dist/**
+!resources/**
+!package.json
+!README.md
+!NOTICE.md
+!LICENSE
+dist/**/*.map

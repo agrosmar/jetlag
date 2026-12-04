@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!-- Stand-alone harness for the diff webview: open in a browser (or headless for screenshots).
+     Query: ?theme=dark|light&mode=side-by-side|unified&case=basic|added|identical&collapse=0|1&scroll=<px>&next=<n> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="../../dist/diff.css">
+<style id="vars"></style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const theme = q.get('theme') || 'dark';
+document.body.className = theme === 'dark' ? 'vscode-dark' : 'vscode-light';
+const dark = {
+  '--vscode-font-family': '"Segoe UI", sans-serif', '--vscode-font-size': '13px',
+  '--vscode-foreground': '#cccccc', '--vscode-descriptionForeground': '#9d9d9d',
+  '--vscode-editor-background': '#1f1f1f', '--vscode-editor-foreground': '#cccccc',
+  '--vscode-editorLineNumber-foreground': '#6e7681', '--vscode-editorGroup-border': '#2b2b2b',
+  '--vscode-toolbar-hoverBackground': 'rgba(90,93,94,0.31)', '--vscode-editorWidget-background': '#202020',
+  '--vscode-editor-selectionBackground': '#264f78',
+};
+const light = {
+  '--vscode-font-family': '"Segoe UI", sans-serif', '--vscode-font-size': '13px',
+  '--vscode-foreground': '#3b3b3b', '--vscode-descriptionForeground': '#717171',
+  '--vscode-editor-background': '#ffffff', '--vscode-editor-foreground': '#3b3b3b',
+  '--vscode-editorLineNumber-foreground': '#6e7681', '--vscode-editorGroup-border': '#e5e5e5',
+  '--vscode-toolbar-hoverBackground': 'rgba(184,184,184,0.31)', '--vscode-editorWidget-background': '#f8f8f8',
+  '--vscode-editor-selectionBackground': '#add6ff',
+};
+const vars = theme === 'dark' ? dark : light;
+document.getElementById('vars').textContent = 'body{' + Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') + '}';
+
+function sample() {
+  const base = [];
+  base.push('# EKS node groups', 'locals {', '  cluster_name = "eks-${var.environment}"', '  region       = var.region', '}', '');
+  for (let i = 1; i <= 14; i++) base.push(`variable "setting_${i}" {`, `  type    = string`, `  default = "value-${i}"`, '}', '');
+  base.push('resource "aws_eks_node_group" "workers" {', '  cluster_name    = local.cluster_name', '  node_group_name = "workers"',
+    '  instance_types  = ["t3.large"]', '  capacity_type   = "SPOT"', '', '  scaling_config {', '    desired_size = 3', '    max_size     = 6',
+    '    min_size     = 1', '  }', '', '  labels = {', '    role = "worker"', '  }', '}', '');
+  for (let i = 1; i <= 12; i++) base.push(`output "out_${i}" {`, `  value = local.cluster_name`, '}', '');
+  base.push('# end of file', '');
+  const a = base.slice();
+  const b = base.slice();
+  // modification with word changes
+  let i = b.indexOf('  instance_types  = ["t3.large"]');
+  b[i] = '  instance_types  = ["t3.large", "t3a.large", "m6a.large"]';
+  i = b.indexOf('    max_size     = 6');
+  b[i] = '    max_size     = 12';
+  // insertion
+  i = b.indexOf('  labels = {');
+  b.splice(i, 0, '  update_config {', '    max_unavailable = 1', '  }', '');
+  // deletion
+  i = b.indexOf('variable "setting_3" {');
+  b.splice(i, 5);
+  // modification near the top
+  b[2] = '  cluster_name = "eks-${var.environment}-${var.suffix}"';
+  // different line counts in one block
+  i = b.indexOf('output "out_9" {');
+  b.splice(i, 3, 'output "out_9" {', '  description = "The cluster name"', '  value       = local.cluster_name', '  sensitive   = false', '}');
+  return [a.join('\n'), b.join('\n')];
+}
+
+const kase = q.get('case') || 'basic';
+let [left, right] = sample();
+if (kase === 'added') left = null;
+if (kase === 'deleted') right = null;
+if (kase === 'identical') right = left;
+
+const settings = {
+  ignore: q.get('ignore') || 'DEFAULT', highlight: q.get('highlight') || 'BY_WORD',
+  collapse: q.get('collapse') !== '0', contextRange: 4, syncScroll: true, mode: q.get('mode') || 'side-by-side',
+};
+window.__posted = [];
+window.acquireVsCodeApi = () => ({
+  postMessage(m) {
+    window.__posted.push(m);
+    if (m.type === 'ready') {
+      window.postMessage({
+        type: 'load', requestId: 1, index: 0, count: 3, name: 'main.tf', dir: 'network/cluster', path: 'network/cluster/main.tf',
+        left: { title: kase === 'added' ? '' : '9f8ef4a1', text: left }, right: { title: kase === 'deleted' ? '' : 'Current version', text: right },
+        editable: right !== null, localChanges: true,
+        editor: { fontFamily: 'Consolas, "Courier New", monospace', fontSize: 14, lineHeight: 19, tabSize: 2, fontLigatures: false },
+        settings, workerUri: '', takeFocus: true,
+      }, '*');
+      const steps = Number(q.get('next') || 0);
+      const scroll = q.get('scroll');
+      setTimeout(() => {
+        for (let k = 0; k < steps; k++) window.postMessage({ type: 'command', command: 'next' }, '*');
+        if (scroll !== null) {
+          const v = window.__jetlagDiff.active();
+          v.fe[q.get('scrollSide') === 'left' ? 0 : 1].editor.setScrollTop(Number(scroll));
+        }
+      }, 600);
+    }
+  },
+});
+</script>
+<script src="../../dist/diff.js"></script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<!-- Stand-alone harness for the Push Commits window webview.
+     Query: ?theme=dark|light&repos=1|2&error=text&busy=1&test=1 (test: clicks through the window, result in <pre id="result">) -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="../../dist/push.css">
+<style id="vars"></style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const theme = q.get('theme') || 'dark';
+document.body.className = theme === 'dark' ? 'vscode-dark' : 'vscode-light';
+const dark = {
+  '--vscode-font-family': '"Segoe UI", sans-serif', '--vscode-font-size': '13px', '--vscode-foreground': '#cccccc',
+  '--vscode-descriptionForeground': '#9d9d9d', '--vscode-list-hoverBackground': '#2a2d2e',
+  '--vscode-list-activeSelectionBackground': '#04395e', '--vscode-list-activeSelectionForeground': '#ffffff',
+  '--vscode-list-inactiveSelectionBackground': '#37373d', '--vscode-input-background': '#313131', '--vscode-input-foreground': '#cccccc',
+  '--vscode-toolbar-hoverBackground': 'rgba(90,93,94,0.31)', '--vscode-errorForeground': '#f85149', '--vscode-menu-background': '#1f1f1f',
+};
+const light = {
+  '--vscode-font-family': '"Segoe UI", sans-serif', '--vscode-font-size': '13px', '--vscode-foreground': '#3b3b3b',
+  '--vscode-descriptionForeground': '#717171', '--vscode-list-hoverBackground': '#f2f2f2',
+  '--vscode-list-activeSelectionBackground': '#e8e8e8', '--vscode-list-activeSelectionForeground': '#000000',
+  '--vscode-list-inactiveSelectionBackground': '#e4e6f1', '--vscode-input-background': '#ffffff', '--vscode-input-foreground': '#3b3b3b',
+  '--vscode-toolbar-hoverBackground': 'rgba(184,184,184,0.31)', '--vscode-errorForeground': '#f85149', '--vscode-menu-background': '#ffffff',
+};
+const vars = theme === 'dark' ? dark : light;
+document.getElementById('vars').textContent = 'body{background:' + (theme === 'dark' ? '#1f1f1f' : '#ffffff') + ';' +
+  Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';') + '}';
+
+const commit = (n, subject, files) => ({ hash: String(n).repeat(40).slice(0, 40), shortHash: String(n).repeat(8).slice(0, 8), author: 'Dana Levi', date: '2026-12-0' + (n % 4 + 1) + ' 10:1' + n, subject, files });
+const repoA = { root: 'C:\\git\\demo-infra', name: 'demo-infra', branch: 'feature/nat-gateway', remotes: ['origin'], remote: 'origin', target: 'feature/nat-gateway', isNew: false, more: false, commits: [
+  commit(3, 'drop the old route tables', [{ status: 'D', path: 'network/vpc/old_routes.tf' }, { status: 'M', path: 'network/vpc/nat.tf' }]),
+  commit(2, 'one NAT gateway per AZ', [{ status: 'A', path: 'network/vpc/nat.tf' }, { status: 'M', path: 'network/cluster/main.tf' }, { status: 'A', path: 'tmp/scratch.tf' }]),
+  commit(1, 'variables for the pre-allocated EIPs', [{ status: 'M', path: 'network/variables.tf' }, { status: 'M', path: 'README.md' }]),
+] };
+const repoB = { root: 'C:\\git\\demo-charts', name: 'demo-charts', branch: 'dev', remotes: ['origin', 'backup'], remote: 'origin', target: 'dev', isNew: true, more: false, commits: [
+  commit(5, 'gateway: bump the chart', [{ status: 'M', path: 'gateway/values.yaml' }]),
+] };
+const repoC = { root: 'C:\\git\\scratch', name: 'scratch', branch: '', remotes: [], remote: '', target: '', isNew: true, more: false, commits: [] };
+const repos = q.get('repos') === '2' ? [repoA, repoB, repoC] : q.get('repos') === '0' ? [{ ...repoA, branch: 'main', target: 'main', commits: [] }] : [repoA];
+const posted = [];
+const send = extra => window.postMessage({ type: 'state', state: { repos, busy: q.get('busy') === '1', error: q.get('error') || '', ...extra } }, '*');
+window.acquireVsCodeApi = () => ({
+  getState: () => undefined,
+  setState() {},
+  postMessage(m) {
+    posted.push(m);
+    if (m.type === 'ready') { send(); if (q.get('test') === '1') setTimeout(interact, 300); }
+    if (m.type === 'setTarget') { repos.find(r => r.root === m.root).target = m.target; repos.find(r => r.root === m.root).remote = m.remote; send(); }
+  },
+});
+
+// ?test=1: use the window like a user and report which messages reach the extension.
+async function interact() {
+  const out = [];
+  const expect = (name, ok) => out.push((ok ? 'ok   ' : 'FAIL ') + name);
+  const tick = () => new Promise(r => setTimeout(r, 30));
+  const $ = id => document.getElementById(id);
+  const commitRows = () => [...document.querySelectorAll('#commits .row.commit')];
+  const fileNames = () => [...document.querySelectorAll('#files .row .name')].map(e => e.textContent);
+  const since = n => posted.slice(n);
+  const key = (el, k, extra = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }));
+
+  expect('title names the repository', $('title').textContent === 'Push Commits to demo-infra');
+  expect('target is shown as branch -> remote : branch', document.querySelector('.row.repo').textContent.includes('feature/nat-gateway→origin:feature/nat-gateway'));
+  expect('three commits are listed', commitRows().length === 3);
+  // nat.tf is added and then modified: one added file; scratch.tf is not removed here, so it stays; old_routes.tf is deleted
+  expect('repository node lists all files once', fileNames().join() === 'main.tf,nat.tf,old_routes.tf,README.md,scratch.tf,variables.tf');
+  expect('file added and later modified is shown as added', document.querySelectorAll('#files .row .name')[1].classList.contains('st-A'));
+  expect('header counts files and commits', $('files-head').textContent === '6 files changed in 3 commits');
+
+  commitRows()[0].querySelector('.name').click();
+  expect('a commit shows only its files', fileNames().join() === 'nat.tf,old_routes.tf');
+  expect('file modified in that commit is shown as modified', document.querySelector('#files .row .name').classList.contains('st-M'));
+  commitRows()[2].querySelector('.name').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+  expect('shift+click selects a range of commits', document.querySelectorAll('#commits .row.commit.selected').length === 3);
+  key($('commits'), 'ArrowUp');
+  expect('arrow up moves the selection', document.querySelectorAll('#commits .row.selected').length === 1);
+
+  let n = posted.length;
+  commitRows()[1].querySelector('.name').click();
+  document.querySelectorAll('#files .row')[1].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  let got = since(n).find(m => m.type === 'showDiff');
+  expect('double click on a file opens its diff', !!got && got.index === 1 && got.files.length === 3);
+  expect('added file has no left side', !!got && got.files[1].path.endsWith('nat.tf') && got.files[1].leftRev === undefined && got.files[1].rightRev === '2'.repeat(40));
+  expect('modified file compares the parent with the commit', !!got && got.files[0].leftRev === '2'.repeat(40) + '^' && got.files[0].rightRev === '2'.repeat(40));
+  n = posted.length;
+  document.querySelectorAll('#files .row')[0].click();
+  key($('files'), 'd', { ctrlKey: true });
+  expect('Ctrl+D on a file opens its diff', since(n).some(m => m.type === 'showDiff' && m.index === 0));
+
+  // target branch
+  n = posted.length;
+  document.querySelector('.target').click();
+  await tick();
+  const input = document.querySelector('.target-input');
+  expect('click on the target branch edits it', !!input && input.value === 'feature/nat-gateway');
+  if (input) {
+    input.value = 'review/nat';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    key(input, 'Enter');
+  }
+  await tick();
+  expect('Enter applies the new target', since(n).some(m => m.type === 'setTarget' && m.target === 'review/nat' && m.remote === 'origin'));
+  expect('new target is shown', document.querySelector('.target')?.textContent === 'review/nat');
+  n = posted.length;
+  key($('commits'), 'ArrowUp'); key($('commits'), 'ArrowUp');
+  key($('commits'), 'F2');
+  await tick();
+  const input2 = document.querySelector('.target-input');
+  if (input2) { input2.value = 'bad name'; input2.dispatchEvent(new Event('input', { bubbles: true })); key(input2, 'Escape'); }
+  await tick();
+  expect('Esc in the editor cancels the edit and keeps the window', !document.querySelector('.target-input') && !since(n).some(m => m.type === 'setTarget' || m.type === 'cancel'));
+
+  // buttons
+  n = posted.length;
+  $('tags').click();
+  $('push').click();
+  got = since(n).find(m => m.type === 'push');
+  expect('Push button pushes with the tags option', !!got && got.force === false && got.tags === true && got.roots.length === 1 && got.roots[0] === repoA.root);
+  n = posted.length;
+  key(document.body, 'Enter', { ctrlKey: true });
+  expect('Ctrl+Enter pushes', since(n).some(m => m.type === 'push' && m.force === false));
+  n = posted.length;
+  $('push-more').click();
+  expect('arrow opens the menu', $('menu').classList.contains('open'));
+  $('force').click();
+  expect('Force Push asks first', $('confirm-bar').style.display === 'flex' && !since(n).some(m => m.type === 'push') &&
+    $('confirm-text').textContent.startsWith('Force push feature/nat-gateway to origin/review/nat?'));
+  key(document.body, 'Escape');
+  expect('Esc leaves the confirmation without closing', $('confirm-bar').style.display === 'none' && !since(n).some(m => m.type === 'cancel'));
+  $('push-more').click(); $('force').click(); $('confirm-force').click();
+  expect('confirmed force push is sent', since(n).some(m => m.type === 'push' && m.force === true));
+
+  send({ busy: true });
+  await tick();
+  expect('buttons are disabled while pushing', $('push').disabled && $('push').textContent === 'Pushing…');
+  send({ busy: false, error: 'Push of feature/nat-gateway to origin/review/nat was rejected' });
+  await tick();
+  expect('a failure is shown in the window', $('error').style.display === 'block' && $('error').textContent.includes('rejected') && !$('push').disabled);
+  send({ repos: [{ ...repoA, commits: [], isNew: false }] });
+  await tick();
+  expect('nothing to push disables Push', $('push').disabled === !$('tags').checked && document.querySelector('.row.note').textContent === 'No commits to push');
+  expect('nothing to push is said in the files pane', document.querySelector('.nothing-title')?.textContent === 'Nothing to push');
+
+  n = posted.length;
+  key(document.body, 'Escape');
+  expect('Esc cancels', since(n).some(m => m.type === 'cancel'));
+  n = posted.length;
+  $('cancel').click();
+  expect('Cancel button', since(n).some(m => m.type === 'cancel'));
+
+  const failed = out.filter(l => l.startsWith('FAIL')).length;
+  const pre = document.createElement('pre');
+  pre.id = 'result';
+  pre.style.cssText = 'position:fixed;inset:0;margin:0;padding:8px;overflow:auto;z-index:99;background:#fff;color:#000';
+  pre.textContent = ['PUSH VIEW ' + (failed ? 'FAILED' : 'PASSED') + ': ' + out.length + ' checks, ' + failed + ' failures', ...out].join(String.fromCharCode(10));
+  document.body.appendChild(pre);
+}
+</script>
+<script src="../../dist/push.js"></script>
+</body>
+</html>

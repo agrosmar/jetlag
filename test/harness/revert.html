@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!-- Checks "revert change" (the » arrow): reverting every change, in any order, must make the right side equal
+     to the left side. Results are written to <pre id="result"> (read it with a headless browser's dump-dom). -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="../../dist/diff.css">
+<style>body{--vscode-editor-background:#ffffff;--vscode-font-size:13px}</style>
+</head>
+<body class="vscode-light">
+<pre id="result" style="position:fixed;z-index:999;background:#fff;bottom:0;left:0;margin:0">running</pre>
+<div id="app"></div>
+<script>
+const cases = [
+  ['a\nb\nc\n', 'a\nB\nc\n'],
+  ['a\nb\nc\n', 'x\na\nb\nc\n'],
+  ['a\nb\nc\n', 'a\nb\nc\nd\n'],
+  ['a\nb\nc\n', 'b\nc\n'],
+  ['a\nb\nc\n', 'a\nb\n'],
+  ['a\nb\nc', 'a\nb\nc\n'],
+  ['a\nb\nc\n', 'a\nb\nc'],
+  ['a\nb\nc', 'a\nb\nc\nd'],
+  ['a\nb\nc\nd', 'a\nb\nc'],
+  ['', 'a\nb\n'],
+  ['a\nb\n', ''],
+  ['a', 'b'],
+  ['a\n\n\nb\n', 'a\nb\n'],
+  ['a\nb\n', 'a\n\n\nb\n'],
+  ['one\ntwo\nthree\nfour\nfive\nsix\nseven\n', 'zero\none\n2\nthree\nfive\nsix\n7\nseven\neight\n'],
+  ['x\n'.repeat(30) + 'tail', 'y\n' + 'x\n'.repeat(28) + 'z\nx\ntail\nmore'],
+  ['{\n  "a": 1,\n  "b": [1, 2, 3],\n  "c": null\n}\n', '{\n  "a": 2,\n  "b": [1, 3],\n  "d": true,\n  "c": null\n}'],
+];
+const orders = ['first', 'last', 'middle'];
+const jobs = [];
+for (const c of cases) for (const o of orders) for (const collapse of [true, false]) jobs.push({ c, o, collapse });
+
+let job = -1;
+const failures = [];
+function next() {
+  job++;
+  if (job >= jobs.length) {
+    document.getElementById('result').textContent = `REVERT ${failures.length === 0 ? 'PASSED' : 'FAILED'}: ${jobs.length} runs, ${failures.length} failures\n` + failures.join('\n');
+    return;
+  }
+  const { c, collapse } = jobs[job];
+  window.postMessage({
+    type: 'load', requestId: job + 1, index: 0, count: 1, name: 'f.txt', dir: '', path: 'f.txt',
+    left: { title: 'base', text: c[0] }, right: { title: 'Current version', text: c[1] }, editable: true, localChanges: true,
+    editor: { fontFamily: 'Consolas, monospace', fontSize: 14, lineHeight: 19, tabSize: 2, fontLigatures: false },
+    settings: { ignore: 'DEFAULT', highlight: 'BY_WORD', collapse, contextRange: 4, syncScroll: true, mode: 'side-by-side' },
+    workerUri: '', takeFocus: false,
+  }, '*');
+  setTimeout(check, 60);
+}
+function check() {
+  const { c, o } = jobs[job];
+  const v = window.__jetlagDiff.active();
+  let guard = 0;
+  try {
+    while (v.changes.length > 0 && guard++ < 200) {
+      const n = v.changes.length;
+      const pick = o === 'first' ? 0 : o === 'last' ? n - 1 : Math.floor(n / 2);
+      v.replaceChange(v.changes[pick]);
+      v.rediff(); // the viewer re-compares after an edit; do it synchronously here
+    }
+    const right = v.models[1].getValue();
+    if (right !== c[0]) failures.push(`case ${cases.indexOf(c)} order ${o}: got ${JSON.stringify(right)} expected ${JSON.stringify(c[0])}`);
+  } catch (e) {
+    failures.push(`case ${cases.indexOf(c)} order ${o}: ${e.message}`);
+  }
+  next();
+}
+window.acquireVsCodeApi = () => ({ postMessage(m) { if (m.type === 'ready') setTimeout(next, 50); } });
+</script>
+<script src="../../dist/diff.js"></script>
+</body>
+</html>

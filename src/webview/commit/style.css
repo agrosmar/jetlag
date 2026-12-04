@@ -1,0 +1,88 @@
+/* Commit tool window. File status colors are IntelliJ's FILESTATUS_* scheme values (new UI Light / Dark). */
+body {
+  --st-modified: #0033b3;
+  --st-added: #067d17;
+  --st-deleted: #6c707e;
+  --st-unversioned: #b23247;
+  --st-conflict: #de1b2e;
+  --jl-blue: #3574f0;
+  padding: 0;
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+}
+body.vscode-dark, body.vscode-high-contrast {
+  --st-modified: #70aeff;
+  --st-added: #73bd79;
+  --st-deleted: #6f737a;
+  --st-unversioned: #e88f89;
+  --st-conflict: #de6a66;
+}
+
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+.toolbar { display: flex; align-items: center; gap: 2px; padding: 3px 6px; flex: none; }
+.tb {
+  width: 24px; height: 24px; padding: 0; border: none; border-radius: 4px; background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.tb:hover { background: var(--vscode-toolbar-hoverBackground); }
+.tb svg { width: 16px; height: 16px; }
+.tb-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); }
+
+.tree { flex: 1 1 auto; overflow: auto; outline: none; user-select: none; padding-bottom: 4px; }
+.row { display: flex; align-items: center; height: 22px; white-space: nowrap; cursor: default; padding-right: 8px; }
+.row:hover { background: var(--vscode-list-hoverBackground); }
+.row.selected { background: var(--vscode-list-inactiveSelectionBackground); }
+.tree:focus .row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+.tree:focus .row.selected .name, .tree:focus .row.selected .detail { color: inherit; }
+
+.twisty { width: 16px; height: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.twisty svg { width: 16px; height: 16px; transition: transform 80ms; }
+.twisty.open svg { transform: rotate(90deg); }
+
+.cb { margin: 0 6px 0 2px; flex: none; width: 14px; height: 14px; accent-color: var(--jl-blue); }
+.ficon { width: 16px; height: 16px; flex: none; margin-right: 4px; display: inline-flex; }
+.ficon svg { width: 16px; height: 16px; }
+
+.name { flex: none; }
+.row.group .name, .row.repo .name { font-weight: 600; }
+.detail { margin-left: 8px; color: var(--vscode-descriptionForeground); overflow: hidden; text-overflow: ellipsis; }
+
+.st-modified, .st-renamed { color: var(--st-modified); }
+.st-added { color: var(--st-added); }
+.st-deleted { color: var(--st-deleted); }
+.st-unversioned { color: var(--st-unversioned); }
+.st-conflict { color: var(--st-conflict); }
+
+.commit {
+  flex: none; display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px;
+  border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+}
+.amend { display: flex; align-items: center; gap: 6px; user-select: none; }
+.amend input { margin: 0; accent-color: var(--jl-blue); }
+
+#message {
+  width: 100%; box-sizing: border-box; height: 110px; min-height: 48px; resize: vertical; padding: 6px 8px;
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size);
+  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px; outline: none;
+}
+#message:focus { border-color: var(--jl-blue); }
+#message::placeholder { color: var(--vscode-input-placeholderForeground); }
+
+.error { display: none; color: var(--vscode-errorForeground); }
+
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.buttons button {
+  height: 26px; padding: 0 14px; border-radius: 4px; cursor: pointer;
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size);
+}
+.buttons button:disabled { opacity: 0.5; cursor: default; }
+.primary { background: var(--jl-blue); color: #fff; border: 1px solid var(--jl-blue); }
+.primary:hover:not(:disabled) { background: #3369d6; }
+.secondary { background: transparent; color: var(--vscode-foreground); border: 1px solid var(--vscode-button-border, rgba(128, 128, 128, 0.5)); }
+.secondary:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }

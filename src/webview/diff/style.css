@@ -1,0 +1,123 @@
+html, body { height: 100%; }
+body {
+  margin: 0; padding: 0; overflow: hidden;
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground); background: var(--vscode-editor-background);
+}
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ---------- toolbar ---------- */
+.toolbar {
+  flex: none; display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 8px;
+  border-bottom: 1px solid var(--vscode-editorGroup-border, rgba(128, 128, 128, 0.3));
+  background: var(--vscode-editor-background); white-space: nowrap; overflow: hidden;
+}
+.tb {
+  width: 26px; height: 26px; padding: 0; border: none; border-radius: 4px; background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.tb svg { width: 16px; height: 16px; }
+.tb:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+.tb:disabled { opacity: 0.35; cursor: default; }
+.tb.toggle.on { background: var(--vscode-toolbar-activeBackground, rgba(53, 116, 240, 0.25)); }
+.tb-sep { width: 1px; height: 18px; margin: 0 5px; flex: none; background: var(--vscode-editorGroup-border, rgba(128, 128, 128, 0.35)); }
+.combo {
+  height: 24px; padding: 0 4px 0 8px; border: none; border-radius: 4px; background: transparent; cursor: pointer; flex: none;
+  display: inline-flex; align-items: center; gap: 2px;
+  color: var(--vscode-foreground); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size);
+}
+.combo:hover { background: var(--vscode-toolbar-hoverBackground); }
+.combo .chev { display: inline-flex; }
+.combo .chev svg { width: 16px; height: 16px; }
+.file { margin-left: 12px; overflow: hidden; text-overflow: ellipsis; }
+.file-name { font-weight: 600; }
+.file-dir { margin-left: 8px; color: var(--vscode-descriptionForeground); }
+.spacer { flex: 1 1 auto; }
+.status { flex: none; color: var(--vscode-descriptionForeground); padding-left: 12px; }
+
+.menu {
+  display: none; position: fixed; z-index: 100; min-width: 180px; padding: 4px 0;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.4)));
+  border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.menu.visible { display: block; }
+.menu-item { padding: 4px 16px 4px 26px; cursor: pointer; position: relative; white-space: nowrap; }
+.menu-item:hover { background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground)); color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground)); }
+.menu-item.checked::before { content: '✓'; position: absolute; left: 9px; }
+
+.hint {
+  display: none; position: fixed; left: 50%; top: 40px; transform: translateX(-50%); z-index: 90; padding: 5px 12px; border-radius: 6px;
+  background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.4)); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.hint.visible { display: block; }
+
+/* ---------- viewers ---------- */
+.viewers { flex: 1 1 auto; min-height: 0; position: relative; }
+.sbs, .unified { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.titles { flex: none; display: flex; height: 22px; align-items: center; }
+.title {
+  flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+}
+.title-gap { flex: none; }
+.banner {
+  display: none; flex: none; padding: 4px 10px;
+  background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  border-top: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.25));
+  border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.25));
+}
+.panes { flex: 1 1 auto; min-height: 0; display: flex; }
+.pane { flex: 1 1 0; min-width: 0; position: relative; overflow: hidden; }
+.unified > .pane { flex: 1 1 auto; min-height: 0; }
+canvas.center { flex: none; height: 100%; display: block; }
+
+/* scrollbar on the left edge of the left pane */
+.left-scrollbar { position: absolute; left: 0; top: 0; bottom: 0; width: 12px; z-index: 6; }
+.left-scrollbar .thumb { position: absolute; left: 0; width: 12px; background: var(--vscode-scrollbarSlider-background, rgba(121, 121, 121, 0.4)); }
+.left-scrollbar .thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground, rgba(100, 100, 100, 0.7)); }
+.left-scrollbar.dragging .thumb { background: var(--vscode-scrollbarSlider-activeBackground, rgba(191, 191, 191, 0.4)); }
+.sbs.one-left .left-scrollbar { display: none !important; }
+
+/* one existing side (added / deleted file): a single editor */
+.sbs.one-left canvas.center, .sbs.one-left .pane:last-child, .sbs.one-left .title-gap, .sbs.one-left .title:last-child,
+.sbs.one-right canvas.center, .sbs.one-right .pane:first-child, .sbs.one-right .title-gap, .sbs.one-right .title:first-child { display: none; }
+.sbs.binary .panes { visibility: hidden; }
+
+/* ---------- highlighting (colors are set from IntelliJ's schemes in sideBySide.ts) ---------- */
+.monaco-editor .jl-modified { background: var(--jl-modified); }
+.monaco-editor .jl-inserted { background: var(--jl-inserted); }
+.monaco-editor .jl-deleted { background: var(--jl-deleted); }
+.monaco-editor .jl-modified-pale { background: var(--jl-modified-pale); }
+.monaco-editor .jl-inserted-pale { background: var(--jl-inserted-pale); }
+.monaco-editor .jl-deleted-pale { background: var(--jl-deleted-pale); }
+
+.monaco-editor .jl-w-modified { background-color: var(--jl-modified); }
+.monaco-editor .jl-w-inserted { background-color: var(--jl-inserted); }
+.monaco-editor .jl-w-deleted { background-color: var(--jl-deleted); }
+
+/* empty side of an insertion / deletion: a 2px line between two lines */
+.monaco-editor .jl-edge-modified { --edge: var(--jl-modified); }
+.monaco-editor .jl-edge-inserted { --edge: var(--jl-inserted); }
+.monaco-editor .jl-edge-deleted { --edge: var(--jl-deleted); }
+.monaco-editor .jl-edge-top1 { box-shadow: inset 0 1px 0 0 var(--edge); }
+.monaco-editor .jl-edge-bottom1 { box-shadow: inset 0 -1px 0 0 var(--edge); }
+.monaco-editor .jl-edge-top2 { box-shadow: inset 0 2px 0 0 var(--edge); }
+.monaco-editor .jl-edge-bottom2 { box-shadow: inset 0 -2px 0 0 var(--edge); }
+
+/* empty inner fragment: a 2px vertical mark */
+.monaco-editor .jl-empty { position: relative; }
+.monaco-editor .jl-empty::before {
+  content: ''; position: absolute; left: -1px; top: 0; width: 2px; height: 100%; pointer-events: none;
+}
+.monaco-editor .jl-empty-modified::before { background: var(--jl-modified); }
+.monaco-editor .jl-empty-inserted::before { background: var(--jl-inserted); }
+.monaco-editor .jl-empty-deleted::before { background: var(--jl-deleted); }
+
+/* collapsed unchanged fragment: the wavy separator line */
+.jl-fold-line {
+  background-image: var(--jl-wave); background-repeat: repeat-x; background-position: 4px center; cursor: pointer;
+}
+.jl-fold-line.hovered { background-image: var(--jl-wave-hover); }
