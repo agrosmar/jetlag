@@ -126,3 +126,10 @@ body.vscode-dark, body.vscode-high-contrast {
 .menu.open { display: block; }
 .menu-item { padding: 4px 10px; border-radius: 4px; white-space: nowrap; cursor: default; }
 .menu-item:hover { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); color: var(--vscode-menu-selectionForeground, inherit); }
+
+/* files tree: repository > folders > files */
+.remote { color: var(--jl-link); }
+.files .row.dir .name { font-weight: 400; }
+.files .row.dir .name.repo-root { font-weight: 600; }
+.files .row.dir .detail { flex: none; margin-left: 8px; white-space: pre; }
+.files .twisty { cursor: pointer; }

@@ -61,7 +61,7 @@ async function interact() {
   const tick = () => new Promise(r => setTimeout(r, 30));
   const $ = id => document.getElementById(id);
   const commitRows = () => [...document.querySelectorAll('#commits .row.commit')];
-  const fileNames = () => [...document.querySelectorAll('#files .row .name')].map(e => e.textContent);
+  const fileNames = () => [...document.querySelectorAll('#files .row.file .name')].map(e => e.textContent);
   const since = n => posted.slice(n);
   const key = (el, k, extra = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }));
 
@@ -69,13 +69,13 @@ async function interact() {
   expect('target is shown as branch -> remote : branch', document.querySelector('.row.repo').textContent.includes('feature/nat-gateway→origin:feature/nat-gateway'));
   expect('three commits are listed', commitRows().length === 3);
   // nat.tf is added and then modified: one added file; scratch.tf is not removed here, so it stays; old_routes.tf is deleted
-  expect('repository node lists all files once', fileNames().join() === 'main.tf,nat.tf,old_routes.tf,README.md,scratch.tf,variables.tf');
-  expect('file added and later modified is shown as added', document.querySelectorAll('#files .row .name')[1].classList.contains('st-A'));
+  expect('repository node lists all files once', fileNames().join() === 'main.tf,nat.tf,old_routes.tf,variables.tf,scratch.tf,README.md');
+  expect('file added and later modified is shown as added', document.querySelectorAll('#files .row.file .name')[1].classList.contains('st-A'));
   expect('header counts files and commits', $('files-head').textContent === '6 files changed in 3 commits');
 
   commitRows()[0].querySelector('.name').click();
   expect('a commit shows only its files', fileNames().join() === 'nat.tf,old_routes.tf');
-  expect('file modified in that commit is shown as modified', document.querySelector('#files .row .name').classList.contains('st-M'));
+  expect('file modified in that commit is shown as modified', document.querySelector('#files .row.file .name').classList.contains('st-M'));
   commitRows()[2].querySelector('.name').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
   expect('shift+click selects a range of commits', document.querySelectorAll('#commits .row.commit.selected').length === 3);
   key($('commits'), 'ArrowUp');
@@ -83,13 +83,13 @@ async function interact() {
 
   let n = posted.length;
   commitRows()[1].querySelector('.name').click();
-  document.querySelectorAll('#files .row')[1].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  document.querySelectorAll('#files .row.file')[1].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   let got = since(n).find(m => m.type === 'showDiff');
   expect('double click on a file opens its diff', !!got && got.index === 1 && got.files.length === 3);
   expect('added file has no left side', !!got && got.files[1].path.endsWith('nat.tf') && got.files[1].leftRev === undefined && got.files[1].rightRev === '2'.repeat(40));
   expect('modified file compares the parent with the commit', !!got && got.files[0].leftRev === '2'.repeat(40) + '^' && got.files[0].rightRev === '2'.repeat(40));
   n = posted.length;
-  document.querySelectorAll('#files .row')[0].click();
+  document.querySelectorAll('#files .row.file')[0].click();
   key($('files'), 'd', { ctrlKey: true });
   expect('Ctrl+D on a file opens its diff', since(n).some(m => m.type === 'showDiff' && m.index === 0));
 

@@ -36,6 +36,13 @@ let anchor: string | undefined;
 let rows: Row[] = [];
 let files: FileRow[] = [];
 let selectedFile = -1;
+/** Collapsed folders of the files tree. */
+const collapsedDirs = new Set<string>();
+
+interface Dir { dirs: Map<string, Dir>; files: FileRow[]; count: number }
+
+const folderIcon = '<svg viewBox="0 0 16 16" fill="none"><path d="M1.5 4.5a1 1 0 0 1 1-1h3.1l1.5 1.5h6.4a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" stroke="currentColor" stroke-opacity="0.7"/></svg>';
+const repoIcon = '<svg viewBox="0 0 16 16" fill="none"><path d="M1.5 4.5a1 1 0 0 1 1-1h3.1l1.5 1.5h6.4a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" stroke="currentColor" stroke-opacity="0.7"/><rect x="8" y="8" width="5" height="4" rx="1" fill="#3574f0"/></svg>';
 /** Root of the repository whose target branch is being edited. */
 let editing: string | undefined;
 let editValue = '';
@@ -167,7 +174,7 @@ function repoRowHtml(repo: PushRepoState, i: number, sel: string): string {
   if (repo.remotes.length > 1) {
     h += `<select class="remote-select" title="Remote">${repo.remotes.map(r => `<option${r === repo.remote ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>`;
   } else {
-    h += `<span class="remote">${esc(repo.remote)}</span>`;
+    h += `<span class="remote" title="Remote">${esc(repo.remote)}</span>`;
   }
   h += '<span class="sep">:</span>';
   if (editing === repo.root) h += `<input class="target-input" spellcheck="false" value="${esc(editValue)}">`;
@@ -203,7 +210,6 @@ function renderCommits(): void {
 function renderFiles(): void {
   files = buildFiles();
   if (selectedFile >= files.length) selectedFile = files.length - 1;
-  const multi = repos().length > 1;
   const count = repos().reduce((n, r) => n + selectedCommits(r).length, 0);
   filesHead.textContent = count === 0 ? 'Select commits to see the files they change'
     : `${plural(files.length, 'file')} changed in ${plural(count, 'commit')}`;
@@ -221,15 +227,63 @@ function renderFiles(): void {
     return;
   }
   const scroll = filesEl.scrollTop;
-  filesEl.innerHTML = files.map((f, i) => {
-    const slash = f.diff.path.lastIndexOf('/');
-    const dir = slash >= 0 ? f.diff.path.substring(0, slash) : '';
-    const detail = multi ? (dir ? `${f.repoName}/${dir}` : f.repoName) : dir;
-    return `<div class="row file${i === selectedFile ? ' selected' : ''}" data-i="${i}" title="${esc(f.diff.path)}" style="padding-left:10px">` +
-      `<span class="ficon">${icon(fileLight, fileDark)}</span>` +
-      `<span class="name st-${f.status}">${esc(f.diff.path.substring(slash + 1))}</span>` +
-      `<span class="detail">${esc(detail)}</span></div>`;
-  }).join('');
+  // Like IntelliJ: repository > folders > files, a chain of folders with nothing else in it shown as one row.
+  const ordered: FileRow[] = [];
+  const html: string[] = [];
+  const dirRow = (id: string, depth: number, label: string, detail: string, count: number, repo: boolean): boolean => {
+    const closed = collapsedDirs.has(id);
+    html.push(`<div class="row dir" data-dir="${esc(id)}" style="padding-left:${6 + depth * 18}px">` +
+      `<span class="twisty${closed ? '' : ' open'}">${icon(chevronLight, chevronDark)}</span>` +
+      `<span class="ficon">${repo ? repoIcon : folderIcon}</span><span class="name${repo ? ' repo-root' : ''}">${esc(label)}</span>` +
+      `<span class="detail">${plural(count, 'file')}${detail ? `  ${esc(detail)}` : ''}</span></div>`);
+    return !closed;
+  };
+  const emit = (dir: Dir, id: string, depth: number) => {
+    for (const name of [...dir.dirs.keys()].sort((x, y) => x.localeCompare(y))) {
+      let child = dir.dirs.get(name)!;
+      let label = name;
+      while (child.files.length === 0 && child.dirs.size === 1) {
+        const [n, d] = [...child.dirs][0];
+        label += `/${n}`;
+        child = d;
+      }
+      const cid = `${id}/${label}`;
+      if (dirRow(cid, depth, label, '', child.count, false)) emit(child, cid, depth + 1);
+      else hide(child);
+    }
+    for (const f of dir.files.sort((x, y) => x.diff.path.localeCompare(y.diff.path))) {
+      const i = ordered.push(f) - 1;
+      html.push(`<div class="row file${i === selectedFile ? ' selected' : ''}" data-i="${i}" title="${esc(f.diff.path)}" style="padding-left:${6 + depth * 18 + 16}px">` +
+        `<span class="ficon">${icon(fileLight, fileDark)}</span>` +
+        `<span class="name st-${f.status}">${esc(f.diff.path.substring(f.diff.path.lastIndexOf('/') + 1))}</span></div>`);
+    }
+  };
+  // Files under a collapsed folder stay in the list (the diff window walks through all of them), after the visible ones.
+  const hidden: FileRow[] = [];
+  const hide = (dir: Dir) => { hidden.push(...dir.files); for (const d of dir.dirs.values()) hide(d); };
+  for (const repo of repos()) {
+    const mine = files.filter(f => f.diff.root === repo.root);
+    if (mine.length === 0) continue;
+    const top: Dir = { dirs: new Map(), files: [], count: 0 };
+    for (const f of mine) {
+      let dir = top;
+      dir.count++;
+      const parts = f.diff.path.split('/');
+      for (const part of parts.slice(0, -1)) {
+        let next = dir.dirs.get(part);
+        if (!next) dir.dirs.set(part, next = { dirs: new Map(), files: [], count: 0 });
+        next.count++;
+        dir = next;
+      }
+      dir.files.push(f);
+    }
+    const id = `r:${repo.root}`;
+    if (dirRow(id, 0, repo.name, repo.name, mine.length, true)) emit(top, id, 1);
+    else hide(top);
+  }
+  files = [...ordered, ...hidden];
+  if (selectedFile >= ordered.length) selectedFile = ordered.length - 1;
+  filesEl.innerHTML = html.join('');
   filesEl.scrollTop = scroll;
 }
 
@@ -389,9 +443,10 @@ commitsEl.addEventListener('keydown', e => {
 // ---------- files ----------
 
 function selectFile(i: number): void {
-  if (files.length === 0) return;
-  selectedFile = Math.max(0, Math.min(files.length - 1, i));
-  for (const el of filesEl.querySelectorAll<HTMLElement>('.row')) el.classList.toggle('selected', Number(el.dataset.i) === selectedFile);
+  const shown = filesEl.querySelectorAll('.row.file').length;
+  if (shown === 0) return;
+  selectedFile = Math.max(0, Math.min(shown - 1, i));
+  for (const el of filesEl.querySelectorAll<HTMLElement>('.row.file')) el.classList.toggle('selected', Number(el.dataset.i) === selectedFile);
   filesEl.querySelector<HTMLElement>(`.row[data-i="${selectedFile}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -401,11 +456,16 @@ function openDiff(i: number): void {
 
 filesEl.addEventListener('click', e => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.row');
-  if (el) selectFile(Number(el.dataset.i));
+  const dir = el?.dataset.dir;
+  if (dir !== undefined) {
+    if (collapsedDirs.has(dir)) collapsedDirs.delete(dir);
+    else collapsedDirs.add(dir);
+    renderFiles();
+  } else if (el) selectFile(Number(el.dataset.i));
   filesEl.focus();
 });
 filesEl.addEventListener('dblclick', e => {
-  const el = (e.target as HTMLElement).closest<HTMLElement>('.row');
+  const el = (e.target as HTMLElement).closest<HTMLElement>('.row.file');
   if (el) openDiff(Number(el.dataset.i));
 });
 filesEl.addEventListener('keydown', e => {
