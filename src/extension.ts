@@ -3,6 +3,7 @@ import { Actions } from './actions.ts';
 import { ChangesModel } from './changes.ts';
 import { CommitViewProvider } from './commitView.ts';
 import { DiffPanel } from './diffPanel.ts';
+import { PullPanel } from './pullPanel.ts';
 import { PushPanel } from './pushPanel.ts';
 import { RepoActions } from './repoActions.ts';
 import { notifyInfo, notifyWarning, plural } from './notify.ts';
@@ -174,7 +175,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<unknow
   });
 
   // Used by the integration test.
-  return { model, actions, commitView, git, repoActions, diffPanel: () => DiffPanel.current, pushPanel: () => PushPanel.current };
+  return { model, actions, commitView, git, repoActions, diffPanel: () => DiffPanel.current, pushPanel: () => PushPanel.current, pullPanel: () => PullPanel.current };
 }
 
 export function deactivate(): void {

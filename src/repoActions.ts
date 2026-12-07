@@ -7,16 +7,9 @@ import type { Actions } from './actions.ts';
 import { isDirectory, selectedUris } from './actions.ts';
 import type { CommitViewProvider } from './commitView.ts';
 import { notifyError, notifyInfo, notifyWarning, plural } from './notify.ts';
+import { PullPanel } from './pullPanel.ts';
 
 export type PullMethod = 'merge' | 'rebase' | 'ff-only' | 'no-ff' | 'squash';
-
-const PULL_METHODS: { label: string; description: string; method: PullMethod }[] = [
-  { label: 'Merge', description: 'merge the incoming changes into the current branch', method: 'merge' },
-  { label: 'Rebase', description: '--rebase: put the local commits on top of the incoming changes', method: 'rebase' },
-  { label: 'Fast-forward only', description: '--ff-only: refuse when a merge commit would be needed', method: 'ff-only' },
-  { label: 'No fast-forward', description: '--no-ff: always create a merge commit', method: 'no-ff' },
-  { label: 'Squash', description: '--squash: bring the changes in without committing', method: 'squash' },
-];
 
 type Item = vscode.QuickPickItem & { run?: () => unknown };
 
@@ -200,37 +193,34 @@ export class RepoActions {
     if (!info.branch) { notifyWarning('Pull needs a branch: the repository is on a detached HEAD.'); return; }
     if (info.remotes.length === 0) { notifyWarning('No remote is defined for this repository. Add one with Manage Remotes….'); return; }
 
-    let remote = info.remote ?? info.remotes[0];
-    if (info.remotes.length > 1) {
-      const pick = await vscode.window.showQuickPick(
-        [remote, ...info.remotes.filter(r => r !== remote)].map(r => ({ label: r })), { title: `Pull into ${info.branch}`, placeHolder: 'Remote to pull from' });
-      if (!pick) return;
-      remote = pick.label;
+    const tracked = info.remote && info.upstream && info.target ? { remote: info.remote, branch: info.target } : undefined;
+    const remote = tracked?.remote ?? info.remote ?? info.remotes[0];
+    const branches: Record<string, string[]> = {};
+    for (const r of info.remotes) branches[r] = [];
+    for (const b of await git.listBranches(root)) {
+      const r = b.kind === 'remote' ? info.remotes.find(x => b.name.startsWith(`${x}/`)) : undefined;
+      if (r) branches[r].push(b.name.substring(r.length + 1));
     }
-    const tracked = remote === info.remote ? info.target : undefined;
-    const known = (await git.listBranches(root)).filter(b => b.kind === 'remote' && b.name.startsWith(`${remote}/`)).map(b => b.name.substring(remote.length + 1));
-    let branch: string | undefined;
-    if (known.length === 0) {
-      branch = await vscode.window.showInputBox({ title: `Pull into ${info.branch}`, prompt: `Branch of ${remote} to pull`, value: tracked ?? info.branch });
-    } else {
-      const ordered = [...known.filter(b => b === tracked), ...known.filter(b => b !== tracked)];
-      branch = (await vscode.window.showQuickPick(
-        ordered.map(b => ({ label: b, description: b === tracked ? 'tracked branch' : '' })),
-        { title: `Pull into ${info.branch}`, placeHolder: `Branch of ${remote} to pull` }))?.label;
-    }
-    if (!branch) return;
-
-    const last = this.context.globalState.get<PullMethod>('jetlag.pullMethod', 'merge');
-    const method = await vscode.window.showQuickPick(
-      [...PULL_METHODS.filter(m => m.method === last), ...PULL_METHODS.filter(m => m.method !== last)],
-      { title: `Pull ${remote}/${branch} into ${info.branch}`, placeHolder: 'How to bring the changes in' });
-    if (!method) return;
-    await this.context.globalState.update('jetlag.pullMethod', method.method);
-    await this.pullFrom(repo, remote, branch, method.method);
+    PullPanel.show(this.context, {
+      repoName: path.basename(root),
+      branch: info.branch,
+      remotes: info.remotes,
+      remote,
+      target: tracked?.branch ?? (branches[remote].includes(info.branch) ? info.branch : branches[remote][0] ?? info.branch),
+      tracked,
+      branches,
+      options: this.context.globalState.get<string[]>('jetlag.pullOptions', []),
+      busy: false,
+      error: '',
+    }, async request => {
+      await this.context.globalState.update('jetlag.pullOptions', request.options);
+      await this.pullFrom(repo, request.remote, request.branch, request.options);
+    });
   }
 
-  /** Fetches `remote/branch` and brings it into the current branch. */
-  async pullFrom(repo: GitRepository, remote: string, branch: string, method: PullMethod): Promise<void> {
+  /** Fetches `remote/branch` and brings it into the current branch. `how` is one method, or the options of the Pull window. */
+  async pullFrom(repo: GitRepository, remote: string, branch: string, how: PullMethod | string[]): Promise<void> {
+    const options = Array.isArray(how) ? how : how === 'merge' ? [] : [how];
     const root = repo.rootUri.fsPath;
     const before = await this.head(root);
     let fetched = true;
@@ -240,12 +230,12 @@ export class RepoActions {
     if (!fetched) return;
     const tracking = `refs/remotes/${remote}/${branch}`;
     const ref = (await git.execBuffer(root, ['rev-parse', '-q', '--verify', tracking], { allowFail: true })).code === 0 ? `${remote}/${branch}` : 'FETCH_HEAD';
-    const args = method === 'rebase' ? ['rebase', ref]
-      : ['merge', '--no-edit', ...(method === 'merge' ? [] : [`--${method}`]), ref];
+    const flags = options.filter(o => o !== 'rebase').map(o => `--${o}`);
+    const args = options.includes('rebase') ? ['rebase', ...flags, ref] : ['merge', '--no-edit', ...flags, ref];
     if (!(await this.run(root, 'Pull', args))) return;
-    if (method === 'squash' && (await this.head(root)) === before) {
+    if ((options.includes('squash') || options.includes('no-commit')) && (await this.head(root)) === before) {
       const staged = (await git.exec(root, ['diff', '--cached', '--name-only'], { allowFail: true })).split('\n').filter(Boolean).length;
-      notifyInfo(staged > 0 ? `Squashed changes of ${remote}/${branch} are ready to commit (${plural(staged, 'file')})` : 'All files are up to date');
+      notifyInfo(staged > 0 ? `Changes of ${remote}/${branch} are ready to commit (${plural(staged, 'file')})` : 'All files are up to date');
       return;
     }
     await this.reportIncoming(root, before);

@@ -180,3 +180,30 @@ export type FromPushWebview =
   | { type: 'push'; roots: string[]; tags: boolean; force: boolean }
   | { type: 'showDiff'; files: PushDiffFile[]; index: number }
   | { type: 'cancel' };
+
+// ---------- Pull window ----------
+
+export interface PullViewState {
+  repoName: string;
+  /** The current branch, the one that is pulled into. */
+  branch: string;
+  remotes: string[];
+  /** Remote and branch the window opens with. */
+  remote: string;
+  target: string;
+  /** The branch the current one tracks, if any. */
+  tracked?: { remote: string; branch: string };
+  /** Known branches of every remote. */
+  branches: Record<string, string[]>;
+  /** Options chosen the last time, without the leading dashes. */
+  options: string[];
+  busy: boolean;
+  error: string;
+}
+
+export type ToPullWebview = { type: 'state'; state: PullViewState };
+
+export type FromPullWebview =
+  | { type: 'ready' }
+  | { type: 'pull'; remote: string; branch: string; options: string[] }
+  | { type: 'cancel' };

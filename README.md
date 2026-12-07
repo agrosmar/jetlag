@@ -58,7 +58,8 @@ an extension add items to the right-click menu of its icon in the activity bar.)
   *Compare with Branch or Tag…*, *Show History*, *Show History for Selection*, *Show Current Revision*, *Rollback…*.
   On a folder or the project root they apply to everything below it: the history lists the commits that touched
   it, and a commit opens the files it changed there.
-- *Push…*, *Pull…* (remote, branch, and merge / rebase / fast-forward only / no fast-forward / squash),
+- *Push…*, *Pull…* (a window like IntelliJ's *Pull to branch*: remote, branch, and *Modify options* with
+  `--rebase`, `--ff-only`, `--no-ff`, `--squash`, `--no-commit`, `--no-verify`),
   *Update Project…*, *Fetch*.
 - *Merge…*, *Rebase…*, and while one of them is stopped on conflicts: *Resolve Conflicts…*, *Abort Merge*,
   *Continue / Skip / Abort Rebase*, *Abort Revert*, *Abort Cherry-Pick*.
@@ -126,7 +127,7 @@ screenshots; `commit.html?test=1` and `push.html?test=1` also click through the 
 ## Not done yet
 
 - Partial commits (checkboxes per changed block in the diff).
-- Pull, Merge, Rebase, Branches, Reset and Manage Remotes ask their questions in VS Code's quick-pick list, not in
+- Merge, Rebase, Branches, Reset and Manage Remotes ask their questions in VS Code's quick-pick list, not in
   dialogs drawn like IntelliJ's; Merge and Rebase take no extra options.
 - VS Code does not let an extension add a top-level menu, so there is no *Git* entry in the menu bar.
 - A full Git log tool window: `Alt+9` opens Git Graph when installed, otherwise the built-in source control graph.

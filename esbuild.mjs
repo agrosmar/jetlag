@@ -23,6 +23,8 @@ const builds = [
   { ...common, entryPoints: ['src/webview/commit/main.ts'], outfile: 'dist/commit.js', platform: 'browser', format: 'iife', target: 'es2022', loader: { '.svg': 'text' } },
   // Push Commits window webview
   { ...common, entryPoints: ['src/webview/push/main.ts'], outfile: 'dist/push.js', platform: 'browser', format: 'iife', target: 'es2022', loader: { '.svg': 'text' } },
+  // Pull window webview
+  { ...common, entryPoints: ['src/webview/pull/main.ts'], outfile: 'dist/pull.js', platform: 'browser', format: 'iife', target: 'es2022' },
 ];
 
 if (watch) {

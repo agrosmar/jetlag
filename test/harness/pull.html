@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!-- Stand-alone harness for the Pull window webview.
+     Query: ?theme=dark|light&menu=1&test=1 (test: clicks through the window, result in <pre id="result">) -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="../../dist/pull.css">
+<style id="vars"></style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const theme = q.get('theme') || 'dark';
+document.body.className = theme === 'dark' ? 'vscode-dark' : 'vscode-light';
+const dark = {
+  '--vscode-font-family': '"Segoe UI", sans-serif', '--vscode-font-size': '13px', '--vscode-foreground': '#cccccc',
+  '--vscode-descriptionForeground': '#9d9d9d', '--vscode-list-hoverBackground': '#2a2d2e',
+  '--vscode-list-activeSelectionBackground': '#04395e', '--vscode-list-activeSelectionForeground': '#ffffff',
+  '--vscode-list-inactiveSelectionBackground': '#37373d', '--vscode-input-background': '#313131', '--vscode-input-foreground': '#cccccc',
+  '--vscode-toolbar-hoverBackground': 'rgba(90,93,94,0.31)', '--vscode-errorForeground': '#f85149', '--vscode-menu-background': '#1f1f1f',
+};
+const light = {
+  '--vscode-font-family': '"Segoe UI", sans-serif', '--vscode-font-size': '13px', '--vscode-foreground': '#3b3b3b',
+  '--vscode-descriptionForeground': '#717171', '--vscode-list-hoverBackground': '#f2f2f2',
+  '--vscode-list-activeSelectionBackground': '#e8e8e8', '--vscode-list-activeSelectionForeground': '#000000',
+  '--vscode-list-inactiveSelectionBackground': '#e4e6f1', '--vscode-input-background': '#ffffff', '--vscode-input-foreground': '#3b3b3b',
+  '--vscode-toolbar-hoverBackground': 'rgba(184,184,184,0.31)', '--vscode-errorForeground': '#f85149', '--vscode-menu-background': '#ffffff',
+};
+const vars = theme === 'dark' ? dark : light;
+vars['--vscode-editor-background'] = theme === 'dark' ? '#1f1f1f' : '#ffffff';
+vars['--vscode-editorWidget-background'] = theme === 'dark' ? '#252526' : '#f8f8f8';
+document.getElementById('vars').textContent = 'body{' + Object.entries(vars).map(([k, v]) => k + ':' + v).join(';') + ';background:var(--vscode-editor-background)}';
+const sent = [];
+window.acquireVsCodeApi = () => ({
+  postMessage(m) {
+    sent.push(m);
+    if (m.type === 'ready') setTimeout(() => window.postMessage({ type: 'state', state: {
+      repoName: 'demo-infra', branch: 'dev2', remotes: ['origin', 'upstream'], remote: 'origin', target: 'dev2',
+      tracked: { remote: 'origin', branch: 'dev2' }, branches: { origin: ['dev2', 'main', 'release/1.4'], upstream: ['main'] },
+      options: [], busy: false, error: '' } }, '*'), 0);
+  },
+});
+</script>
+<script src="../../dist/pull.js"></script>
+<script>
+setTimeout(() => {
+  const $ = id => document.getElementById(id);
+  if (q.get('menu')) $('modify').click();
+  if (!q.get('test')) return;
+  const out = []; let failed = 0;
+  const expect = (name, ok) => { out.push((ok ? 'ok   ' : 'FAIL ') + name); if (!ok) failed++; };
+  expect('title names the current branch', $('title').textContent === 'Pull to dev2');
+  expect('opens on the tracked remote and branch', $('remote').value === 'origin' && $('branch').value === 'dev2');
+  expect('branches of the remote are offered', [...document.querySelectorAll('#branches option')].map(o => o.value).join() === 'dev2,main,release/1.4');
+  $('modify').click();
+  expect('Modify options opens the list of six options', $('menu').classList.contains('open') && document.querySelectorAll('.menu-item').length === 6);
+  document.querySelector('.menu-item[data-flag="rebase"]').click();
+  expect('a chosen option becomes a chip and the list closes', [...document.querySelectorAll('.chip')].map(c => c.dataset.flag).join() === 'rebase' && !$('menu').classList.contains('open'));
+  $('modify').click(); document.querySelector('.menu-item[data-flag="ff-only"]').click();
+  expect('options that exclude each other replace each other', [...document.querySelectorAll('.chip')].map(c => c.dataset.flag).join() === 'ff-only');
+  $('modify').click(); document.querySelector('.menu-item[data-flag="no-verify"]').click();
+  expect('options that go together are both kept', [...document.querySelectorAll('.chip')].map(c => c.dataset.flag).join() === 'ff-only,no-verify');
+  document.querySelector('.chip[data-flag="no-verify"] .x').click();
+  expect('the x of a chip removes the option', [...document.querySelectorAll('.chip')].map(c => c.dataset.flag).join() === 'ff-only');
+  $('remote').value = 'upstream'; $('remote').dispatchEvent(new Event('change'));
+  expect('another remote offers its own branches', $('branch').value === 'main' && document.querySelectorAll('#branches option').length === 1);
+  $('branch').value = ''; $('branch').dispatchEvent(new Event('input'));
+  expect('Pull is disabled without a branch', $('pull').disabled);
+  $('branch').value = 'main'; $('branch').dispatchEvent(new Event('input'));
+  $('pull').click();
+  const got = sent[sent.length - 1];
+  expect('Pull sends remote, branch and options', got.type === 'pull' && got.remote === 'upstream' && got.branch === 'main' && got.options.join() === 'ff-only');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect('Esc cancels', sent[sent.length - 1].type === 'cancel');
+  const pre = document.createElement('pre'); pre.id = 'result';
+  pre.textContent = ['PULL VIEW ' + (failed ? 'FAILED' : 'PASSED') + ': ' + out.length + ' checks, ' + failed + ' failures', ...out].join(String.fromCharCode(10));
+  document.body.appendChild(pre);
+}, 300);
+</script>
+</body>
+</html>

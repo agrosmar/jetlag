@@ -209,10 +209,20 @@ exports.run = async function run() {
     og('add', '-A');
     og('commit', '-q', '-m', 'remote: add a file');
     og('push', '-q', 'origin', 'HEAD:main');
-    await ra.pullFrom(gitRepo, 'origin', 'main', 'merge');
+    // Pull… opens the Pull window on the tracked branch; its Pull button hands over remote, branch and options.
+    await ra.pull(vscode.Uri.file(root));
+    const pullPanel = api.pullPanel();
+    assert.ok(pullPanel, 'the Pull window is open');
+    assert.strictEqual(pullPanel.state.branch, 'main');
+    assert.strictEqual(pullPanel.state.remote, 'origin');
+    assert.strictEqual(pullPanel.state.target, 'main');
+    assert.ok(pullPanel.state.branches.origin.includes('main'));
+    await pullPanel.onMessage({ type: 'pull', remote: 'origin', branch: 'main', options: ['no-ff'] });
+    assert.strictEqual(api.pullPanel(), undefined, 'the Pull window closes');
+    assert.strictEqual(git('log', '--format=%s', '-n1').trim().startsWith('Merge'), true, '--no-ff made a merge commit');
     assert.ok(fs.existsSync(path.join(root, 'remote.txt')), 'pull brought the remote file in');
     assert.strictEqual(git('log', '--format=%s', '-n1', 'origin/main').trim(), 'remote: add a file');
-    step('pull');
+    step('pull window: remote, branch and options');
 
     // A merge that conflicts stops half-way; Abort Merge restores the branch.
     git('checkout', '-q', '-b', 'side', 'HEAD~1');

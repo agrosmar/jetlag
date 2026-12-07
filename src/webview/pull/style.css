@@ -1,0 +1,69 @@
+/* Pull window: IntelliJ's "Pull to <branch>" dialog. */
+body {
+  --jl-blue: #3574f0;
+  --jl-link: #2e69d6;
+  --line: var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+  margin: 0; padding: 0; height: 100vh;
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground);
+}
+body.vscode-dark, body.vscode-high-contrast { --jl-link: #6b9bfa; }
+
+#app { display: flex; justify-content: center; padding-top: 48px; }
+.dialog {
+  position: relative; width: 460px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 14px 16px 16px;
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+}
+.title { font-weight: 600; margin-bottom: 14px; }
+
+.command { display: flex; align-items: stretch; height: 30px; border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 4px; overflow: hidden; }
+.command:focus-within { border-color: var(--jl-blue); }
+.cmd {
+  flex: none; display: flex; align-items: center; padding: 0 10px; white-space: nowrap;
+  font-family: var(--vscode-editor-font-family, monospace); color: var(--vscode-descriptionForeground);
+  background: rgba(128, 128, 128, 0.12); border-right: 1px solid var(--vscode-input-border, var(--line));
+}
+.command select, .command input {
+  border: none; outline: none; height: 100%; box-sizing: border-box; padding: 0 8px; font-family: inherit; font-size: inherit;
+  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+}
+.command select { flex: none; max-width: 150px; border-right: 1px solid var(--vscode-input-border, var(--line)); }
+.command input { flex: 1 1 auto; min-width: 0; }
+
+.chips { display: none; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 4px 0 8px; border-radius: 4px;
+  font-family: var(--vscode-editor-font-family, monospace); background: rgba(128, 128, 128, 0.16); border: 1px solid var(--line);
+}
+.chip .x { cursor: pointer; width: 16px; text-align: center; border-radius: 3px; color: var(--vscode-descriptionForeground); }
+.chip .x:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+
+.error { display: none; margin-top: 10px; white-space: pre-wrap; color: var(--vscode-errorForeground); }
+
+.actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.spacer { flex: 1 1 auto; }
+.link { color: var(--jl-link); cursor: pointer; user-select: none; outline: none; border-radius: 3px; }
+.link:hover, .link:focus-visible { text-decoration: underline; }
+.caret { font-size: 0.8em; }
+button {
+  height: 28px; min-width: 72px; padding: 0 16px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size);
+}
+button:disabled { opacity: 0.5; cursor: default; }
+.primary { background: var(--jl-blue); color: #fff; border: 1px solid var(--jl-blue); }
+.primary:hover:not(:disabled) { background: #3369d6; }
+.secondary { background: transparent; color: var(--vscode-foreground); border: 1px solid var(--vscode-button-border, rgba(128, 128, 128, 0.5)); }
+.secondary:hover { background: var(--vscode-toolbar-hoverBackground); }
+
+.menu {
+  display: none; position: absolute; left: 44px; top: calc(100% - 14px); width: 520px; max-width: calc(100vw - 60px); padding: 6px; border-radius: 8px; z-index: 5;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-menu-border, var(--line)); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+.menu.open { display: block; }
+.menu-title { text-align: center; font-weight: 600; padding: 4px 0 8px; }
+.menu-item { display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 4px; border-radius: 4px; cursor: default; white-space: nowrap; }
+.menu-item:hover { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); color: var(--vscode-menu-selectionForeground, inherit); }
+.menu-item .check { flex: none; width: 16px; text-align: center; }
+.menu-item .text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.menu-item .flag { flex: none; margin-left: 16px; opacity: 0.65; font-family: var(--vscode-editor-font-family, monospace); }
