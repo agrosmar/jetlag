@@ -177,6 +177,85 @@ exports.run = async function run() {
     assert.strictEqual(git('ls-remote', 'origin', 'refs/heads/main').split('	')[0], git('rev-parse', 'HEAD').trim());
     step('force push');
 
+    // --- Git menu: branches, merge, history of a directory, pull, abort of a conflicting merge ---
+    const ra = api.repoActions;
+    const gitRepo = vscode.extensions.getExtension('vscode.git').exports.getAPI(1).repositories[0];
+    await ra.createBranch(root, 'feature');
+    assert.strictEqual(git('symbolic-ref', '--short', 'HEAD').trim(), 'feature');
+    fs.writeFileSync(path.join(root, 'sub', 'feature.txt'), 'from the feature branch\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'feature: add a file');
+    const branches = await api.git.listBranches(root);
+    assert.deepStrictEqual(branches.filter(b => b.kind === 'local').map(b => b.name).sort(), ['feature', 'main']);
+    assert.strictEqual(branches.find(b => b.current).name, 'feature');
+    assert.ok(branches.some(b => b.kind === 'remote' && b.name === 'origin/main'));
+    await ra.checkout(root, { name: 'main', kind: 'local' });
+    assert.strictEqual(git('symbolic-ref', '--short', 'HEAD').trim(), 'main');
+    step('new branch and checkout');
+
+    await ra.mergeRef(root, 'feature');
+    assert.ok(fs.existsSync(path.join(root, 'sub', 'feature.txt')), 'the merge brought the file in');
+    const subLog = await api.git.dirLog(root, 'sub');
+    assert.strictEqual(subLog[0].subject, 'feature: add a file');
+    assert.deepStrictEqual(await api.git.filesOfCommit(root, subLog[0].hash, 'sub'), [{ status: 'A', path: 'sub/feature.txt' }]);
+    assert.ok((await api.git.dirLog(root, '')).length >= 5, 'history of the project root');
+    step('merge and history of a directory');
+
+    // Someone else pushes a commit: Pull brings it in.
+    const other = path.join(path.dirname(root), 'other');
+    cp.execFileSync('git', ['clone', '-q', '-b', 'main', remoteDir, other]);
+    const og = (...args) => cp.execFileSync('git', ['-c', 'user.name=Other', '-c', 'user.email=other@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: other, encoding: 'utf8' });
+    fs.writeFileSync(path.join(other, 'remote.txt'), 'pushed by someone else\n');
+    og('add', '-A');
+    og('commit', '-q', '-m', 'remote: add a file');
+    og('push', '-q', 'origin', 'HEAD:main');
+    await ra.pullFrom(gitRepo, 'origin', 'main', 'merge');
+    assert.ok(fs.existsSync(path.join(root, 'remote.txt')), 'pull brought the remote file in');
+    assert.strictEqual(git('log', '--format=%s', '-n1', 'origin/main').trim(), 'remote: add a file');
+    step('pull');
+
+    // A merge that conflicts stops half-way; Abort Merge restores the branch.
+    git('checkout', '-q', '-b', 'side', 'HEAD~1');
+    fs.writeFileSync(path.join(root, 'remote.txt'), 'a different text on the side branch\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'side: same file, other content');
+    await ra.checkout(root, { name: 'main', kind: 'local' });
+    const beforeMerge = git('rev-parse', 'HEAD').trim();
+    await ra.mergeRef(root, 'side');
+    assert.strictEqual((await api.git.ongoingOperation(root)).merging, true);
+    await waitFor('the conflict in the changes list', () => api.model.repos[0].changes.some(c => c.status === 'conflict'));
+    await ra.ongoing('merging', 'Abort merge', ['merge', '--abort'], 'Merge aborted');
+    assert.strictEqual((await api.git.ongoingOperation(root)).merging, false);
+    assert.strictEqual(git('rev-parse', 'HEAD').trim(), beforeMerge);
+    assert.strictEqual(git('status', '--porcelain').trim(), '');
+    step('conflicting merge and abort');
+
+    // The Git menu of the commit window: a right-click outside the files is a right-click on the whole project,
+    // a right-click on a file row is that file. The commands get the data-vscode-context of the webview.
+    fs.mkdirSync(path.join(root, 'fresh'));
+    fs.writeFileSync(path.join(root, 'fresh', 'one.txt'), 'one\n');
+    fs.writeFileSync(path.join(root, 'fresh', 'two.txt'), 'two\n');
+    await api.actions.refreshGit();
+    await waitFor('the new files in the changes list', () => api.model.repos[0].changes.filter(c => c.status === 'unversioned').length === 2);
+    const one = api.model.repos[0].changes.find(c => c.path === 'fresh/one.txt');
+    await vscode.commands.executeCommand('jetlag.add', { webview: 'jetlag.commitView', webviewSection: 'file', key: `${one.root} ${one.path}` });
+    assert.strictEqual(git('status', '--porcelain').trim(), 'A  fresh/one.txt\n?? fresh/two.txt');
+    await vscode.commands.executeCommand('jetlag.add', { webview: 'jetlag.commitView', webviewSection: 'project' });
+    assert.strictEqual(git('status', '--porcelain').trim(), 'A  fresh/one.txt\nA  fresh/two.txt');
+    git('commit', '-q', '-m', 'two new files');
+    await api.actions.refreshGit();
+    const ctxMenu = JSON.parse(fs.readFileSync(path.join(ext.extensionPath, 'package.json'), 'utf8')).contributes.menus['webview/context'];
+    assert.ok(ctxMenu.some(i => i.submenu === 'jetlag.menu'), 'the Git menu is in the context menu of the commit window');
+    step('Git menu of the commit window: file and whole project');
+
+    // Every command of the Git menu is registered.
+    const manifest = JSON.parse(fs.readFileSync(path.join(ext.extensionPath, 'package.json'), 'utf8'));
+    const registered = new Set(await vscode.commands.getCommands(true));
+    const missing = manifest.contributes.commands.map(c => c.command).filter(c => !registered.has(c));
+    assert.deepStrictEqual(missing, []);
+    assert.ok(manifest.contributes.menus['jetlag.menu'].length >= 30);
+    step(`all ${manifest.contributes.commands.length} commands are registered`);
+
     fs.writeFileSync(out, JSON.stringify({ ok: true, steps }, null, 2));
   } catch (e) {
     fs.writeFileSync(out, JSON.stringify({ ok: false, steps, error: String(e && e.stack || e) }, null, 2));

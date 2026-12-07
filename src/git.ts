@@ -13,7 +13,7 @@ export interface GitRepository {
     readonly onDidChange: vscode.Event<void>;
   };
   status(): Promise<void>;
-  fetch(): Promise<void>;
+  fetch(remote?: string, ref?: string): Promise<void>;
   /** `force`: the git extension's ForcePushMode (1 = --force-with-lease). */
   push(remoteName?: string, branchName?: string, setUpstream?: boolean, force?: number): Promise<void>;
 }
@@ -24,6 +24,8 @@ export interface GitApi {
   readonly onDidOpenRepository: vscode.Event<GitRepository>;
   readonly onDidCloseRepository: vscode.Event<GitRepository>;
   getRepository(uri: vscode.Uri): GitRepository | null;
+  /** Uri of a file's content at a revision (read-only document of the git extension). */
+  toGitUri(uri: vscode.Uri, ref: string): vscode.Uri;
 }
 
 export type ChangeStatus = 'modified' | 'added' | 'deleted' | 'renamed' | 'unversioned' | 'conflict';
@@ -212,6 +214,76 @@ export async function fileLog(root: string, relPath: string, limit = 300): Promi
     entries.push({ hash, shortHash, author, date, subject, path: p });
   }
   return entries;
+}
+
+const LOG_FORMAT = ['--format=%x01%H%x1f%h%x1f%an%x1f%ad%x1f%s', '--date=format:%Y-%m-%d %H:%M'];
+
+/** A log without file names: every entry gets `relPath` as its path. Used for directories and line ranges. */
+async function plainLog(root: string, relPath: string, args: string[]): Promise<LogEntry[]> {
+  const out = await exec(root, ['log', ...LOG_FORMAT, ...args], { allowFail: true });
+  return out.split('\x01').slice(1).map(chunk => {
+    const [hash, shortHash, author, date, subject] = chunk.split('\n')[0].split('\x1f');
+    return { hash, shortHash, author, date, subject, path: relPath };
+  });
+}
+
+/** Commits that touched a directory ('' = the whole repository). */
+export function dirLog(root: string, relPath: string, limit = 300): Promise<LogEntry[]> {
+  return plainLog(root, relPath, [`-n${limit}`, '--', relPath || '.']);
+}
+
+/** Commits that touched the given lines (1-based, inclusive) of a file: `git log -L`. */
+export function lineLog(root: string, relPath: string, start: number, end: number, limit = 300): Promise<LogEntry[]> {
+  return plainLog(root, relPath, [`-n${limit}`, '-s', `-L${start},${end}:${relPath}`]);
+}
+
+/** Files a commit changed (against its first parent), optionally only under a directory. */
+export async function filesOfCommit(root: string, hash: string, relPath = ''): Promise<PushFile[]> {
+  const out = await exec(root, ['-c', 'core.quotePath=false', 'diff-tree', '--root', '--no-commit-id', '--name-status', '-r', '--no-renames', '-m', '--first-parent',
+    hash, '--', relPath || '.'], { allowFail: true });
+  const files: PushFile[] = [];
+  for (const line of out.split('\n')) {
+    const tab = line.indexOf('\t');
+    if (tab <= 0) continue;
+    files.push({ status: line[0] === 'A' ? 'A' : line[0] === 'D' ? 'D' : 'M', path: unquotePath(line.substring(tab + 1)) });
+  }
+  return files;
+}
+
+export interface BranchInfo {
+  name: string;
+  kind: 'local' | 'remote';
+  current: boolean;
+  /** Tracked branch, `origin/main`. */
+  upstream: string;
+  /** `ahead 1, behind 2`, or `gone` when the tracked branch was deleted. */
+  track: string;
+}
+
+export async function listBranches(root: string): Promise<BranchInfo[]> {
+  const out = await exec(root, ['for-each-ref', '--sort=-committerdate',
+    '--format=%(HEAD)%09%(refname)%09%(refname:short)%09%(upstream:short)%09%(upstream:track,nobracket)', 'refs/heads', 'refs/remotes']);
+  const branches: BranchInfo[] = [];
+  for (const line of out.split('\n')) {
+    const [head, full, short, upstream, track] = line.split('\t');
+    if (!full || full.endsWith('/HEAD')) continue;
+    branches.push({ name: short, kind: full.startsWith('refs/heads/') ? 'local' : 'remote', current: head === '*', upstream: upstream ?? '', track: track ?? '' });
+  }
+  return branches;
+}
+
+export interface OngoingOperation { merging: boolean; rebasing: boolean; reverting: boolean; cherryPicking: boolean }
+
+/** Which multi-step git operation is waiting to be continued or aborted. */
+export async function ongoingOperation(root: string): Promise<OngoingOperation> {
+  const dir = (await exec(root, ['rev-parse', '--absolute-git-dir'], { allowFail: true })).trim();
+  const has = (name: string) => dir !== '' && fs.existsSync(path.join(dir, name));
+  return { merging: has('MERGE_HEAD'), rebasing: has('rebase-merge') || has('rebase-apply'), reverting: has('REVERT_HEAD'), cherryPicking: has('CHERRY_PICK_HEAD') };
+}
+
+export async function isValidBranchName(root: string, name: string): Promise<boolean> {
+  if (name.trim() === '' || name.startsWith('-')) return false;
+  return (await execBuffer(root, ['check-ref-format', '--branch', name], { allowFail: true })).code === 0;
 }
 
 export interface PushFile { status: 'A' | 'M' | 'D'; path: string }

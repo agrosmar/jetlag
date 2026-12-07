@@ -26,6 +26,8 @@ interface Row {
   id: string;
   depth: number;
   kind: 'group' | 'repo' | 'file';
+  /** Repository root of a repo row. */
+  root?: string;
   label: string;
   detail: string;
   /** Files under this node (a file row has exactly itself). */
@@ -53,14 +55,20 @@ app.innerHTML = `
   </div>
   <div class="tree" id="tree" tabindex="0"></div>
   <div class="commit">
-    <label class="amend" title="Amend the previous commit (Alt+M)"><input type="checkbox" id="amend"> Amend</label>
-    <textarea id="message" placeholder="Commit Message" spellcheck="true"></textarea>
+    <div class="amend-row">
+      <label class="amend" title="Amend the previous commit (Alt+M)"><input type="checkbox" id="amend"> Amend</label>
+      <button class="git-btn" id="git-menu" data-vscode-context='{"gitButton":true}' title="Git actions for the whole project">Git <span class="caret">▾</span></button>
+    </div>
+    <textarea id="message" data-vscode-context='{"webviewSection":"message","preventDefaultContextMenuItems":false}' placeholder="Commit Message" spellcheck="true"></textarea>
     <div class="error" id="error"></div>
     <div class="buttons">
       <button class="primary" id="commit" title="Commit (Ctrl+Enter)">Commit</button>
       <button class="secondary" id="commit-push" title="Commit and Push… (Ctrl+Alt+K)">Commit and Push…</button>
     </div>
   </div>`;
+
+// A right-click that is not on a file is a right-click on the whole project: it opens the Git menu for its root.
+document.body.dataset.vscodeContext = JSON.stringify({ webviewSection: 'project', preventDefaultContextMenuItems: true });
 
 const tree = document.getElementById('tree') as HTMLDivElement;
 const messageEl = document.getElementById('message') as HTMLTextAreaElement;
@@ -97,7 +105,7 @@ function buildRows(): Row[] {
       if (multi) {
         const rid = `${id}/repo:${repo.root}`;
         const repoCollapsed = collapsed.has(rid);
-        out.push({ id: rid, depth: 1, kind: 'repo', label: repo.name, detail: `${repo.branch}  ${plural(files.length)}`, files, collapsed: repoCollapsed });
+        out.push({ id: rid, depth: 1, kind: 'repo', root: repo.root, label: repo.name, detail: `${repo.branch}  ${plural(files.length)}`, files, collapsed: repoCollapsed });
         if (repoCollapsed) continue;
         depth = 2;
       }
@@ -134,7 +142,8 @@ function render(): void {
         `<span class="name st-${item.status}">${esc(row.label)}</span>` +
         `<span class="detail">${esc(row.detail)}</span></div>`);
     } else {
-      html.push(`<div class="row ${row.kind}${sel}" data-i="${i}" style="padding-left:${pad}px">` +
+      const ctx = row.root ? ` data-vscode-context='${esc(JSON.stringify({ webviewSection: 'project', root: row.root }))}'` : '';
+      html.push(`<div class="row ${row.kind}${sel}" data-i="${i}"${ctx} style="padding-left:${pad}px">` +
         `<span class="twisty${row.collapsed ? '' : ' open'}">${icon(chevronLight, chevronDark)}</span>` +
         `<input type="checkbox" class="cb" ${checked ? 'checked' : ''} ${some ? 'data-some="1"' : ''} ${row.files.length === 0 ? 'disabled' : ''}>` +
         `<span class="name">${esc(row.label)}</span>` +
@@ -291,6 +300,13 @@ document.addEventListener('keydown', e => {
   else if (e.altKey && !mod && e.key.toLowerCase() === 'm') { e.preventDefault(); post({ type: 'amend', amend: !state.amend }); }
 });
 
+// The Git button opens the same menu as a right-click on the project: VS Code builds the context menu of a webview
+// from the contextmenu event, so the button sends one from its own position.
+document.getElementById('git-menu')!.addEventListener('click', e => {
+  const btn = e.currentTarget as HTMLElement;
+  const r = btn.getBoundingClientRect();
+  btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left, clientY: r.bottom }));
+});
 amendEl.addEventListener('change', () => post({ type: 'amend', amend: amendEl.checked }));
 commitBtn.addEventListener('click', () => post({ type: 'commit', push: false }));
 commitPushBtn.addEventListener('click', () => post({ type: 'commit', push: true }));

@@ -46,9 +46,26 @@ rejected (with *Update Project*), files updated by Update Project, fetch result 
 commits, files rolled back, and merge conflicts whenever they appear (with *Show Conflicts* / *Open File*) or are
 all resolved.
 
-**Actions** — Update Project (merge or rebase), Rollback, Show Diff, Compare with Branch or Tag,
-Compare with Revision, Show History, Branches, VCS operations popup. Also under *Git (Jetlag)* in the explorer and
-editor context menus.
+**Git menu** — IntelliJ's *Git* menu, in the same order, as a *Git* submenu in the context menu of the explorer
+(a file, a folder or the project root), of the editor and of an editor tab, and behind the `…` of the commit window
+and of the built-in Source Control view. ``Alt+` `` opens the same list as a popup.
+
+A right-click anywhere in the commit window opens it too: on a file it applies to that file, anywhere else to the
+whole project. *Update Project* and *Push* are also buttons in the title of the commit window. (VS Code does not let
+an extension add items to the right-click menu of its icon in the activity bar.)
+
+- *Commit File… / Commit Directory…*, *Add*, *Annotate with Git Blame*, *Show Diff*, *Compare with Revision…*,
+  *Compare with Branch or Tag…*, *Show History*, *Show History for Selection*, *Show Current Revision*, *Rollback…*.
+  On a folder or the project root they apply to everything below it: the history lists the commits that touched
+  it, and a commit opens the files it changed there.
+- *Push…*, *Pull…* (remote, branch, and merge / rebase / fast-forward only / no fast-forward / squash),
+  *Update Project…*, *Fetch*.
+- *Merge…*, *Rebase…*, and while one of them is stopped on conflicts: *Resolve Conflicts…*, *Abort Merge*,
+  *Continue / Skip / Abort Rebase*, *Abort Revert*, *Abort Cherry-Pick*.
+- *Branches…* (``Ctrl+Shift+` ``): new branch, checkout of a tag or revision, and for every local and remote branch
+  checkout, new branch from it, diff with the working tree, rebase onto it, merge it, pull from it, rename, delete.
+- *New Branch…*, *New Tag…*, *Reset HEAD…* (soft, mixed, hard, keep), *Stash / Unstash Changes…*,
+  *Manage Remotes…*, *Clone…*.
 
 ## Shortcuts
 
@@ -109,6 +126,9 @@ screenshots; `commit.html?test=1` and `push.html?test=1` also click through the 
 ## Not done yet
 
 - Partial commits (checkboxes per changed block in the diff).
+- Pull, Merge, Rebase, Branches, Reset and Manage Remotes ask their questions in VS Code's quick-pick list, not in
+  dialogs drawn like IntelliJ's; Merge and Rebase take no extra options.
+- VS Code does not let an extension add a top-level menu, so there is no *Git* entry in the menu bar.
 - A full Git log tool window: `Alt+9` opens Git Graph when installed, otherwise the built-in source control graph.
 - Three-way merge viewer, changelists, shelf.
 - Syntax highlighting uses Monaco's bundled grammars, not the VS Code theme's token colors.

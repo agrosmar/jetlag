@@ -86,3 +86,11 @@ body.vscode-dark, body.vscode-high-contrast {
 .primary:hover:not(:disabled) { background: #3369d6; }
 .secondary { background: transparent; color: var(--vscode-foreground); border: 1px solid var(--vscode-button-border, rgba(128, 128, 128, 0.5)); }
 .secondary:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+
+.amend-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.git-btn {
+  height: 22px; padding: 0 8px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: inherit;
+  background: transparent; color: var(--vscode-foreground); border: 1px solid var(--vscode-button-border, rgba(128, 128, 128, 0.5));
+}
+.git-btn:hover { background: var(--vscode-toolbar-hoverBackground); }
+.git-btn .caret { font-size: 0.8em; opacity: 0.8; }

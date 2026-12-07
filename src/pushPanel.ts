@@ -172,7 +172,7 @@ export class PushPanel {
       this.error = failures.join('\n');
       const rejected = failures.some(f => f.includes('was rejected'));
       if (rejected) notifyWarning(`Push rejected. ${failures.join(' ')}`, { 'Update Project': () => vscode.commands.executeCommand('jetlag.update') });
-      else notifyError(`Push failed. ${failures.join(' ')}`);
+      // Any other failure is shown in the window itself: a toast would cover the Push button needed to retry.
       await this.onPushed().catch(() => undefined);
       await this.refresh();
       return;

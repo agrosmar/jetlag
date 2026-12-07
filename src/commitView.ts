@@ -60,8 +60,12 @@ export class CommitViewProvider implements vscode.WebviewViewProvider {
   }
 
   /** Ctrl+K: like CheckinProject — if nothing is checked yet, check all tracked changes, then focus the message. */
-  async startCommit(): Promise<void> {
-    if (this.included.size === 0) {
+  async startCommit(only?: FileChange[]): Promise<void> {
+    if (only) {
+      // "Commit File… / Commit Directory…": exactly these changes are checked.
+      this.included.clear();
+      for (const c of only) this.included.add(changeKey(c));
+    } else if (this.included.size === 0) {
       for (const c of this.model.all()) if (c.status !== 'unversioned') this.included.add(changeKey(c));
     }
     await this.focus();
@@ -241,7 +245,11 @@ export class CommitViewProvider implements vscode.WebviewViewProvider {
       for (const [root, list] of byRoot) hashes.push(await git.commitFiles(root, list, this.message, this.amend));
 
       const subject = this.message.trim().split('\n')[0];
-      notifyInfo(files.length > 0 ? `${plural(files.length, 'file')} committed: ${subject}` : `Commit amended: ${subject}`);
+      const done = files.length > 0 ? `${plural(files.length, 'file')} committed: ${subject}` : `Commit amended: ${subject}`;
+      // Commit and Push opens the push window next: a toast would sit on top of its Push button, so the result
+      // goes to the status bar instead.
+      if (push) vscode.window.setStatusBarMessage(`$(check) ${done}`, 8000);
+      else notifyInfo(done);
       this.included.clear();
       this.message = '';
       this.amend = false;

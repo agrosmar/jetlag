@@ -5,10 +5,24 @@
   "version": "0.1.1",
   "publisher": "agrosmar",
   "icon": "images/icon.png",
-  "galleryBanner": { "color": "#1b2a5c", "theme": "dark" },
-  "keywords": ["intellij", "jetbrains", "git", "commit", "push", "diff", "keymap", "side by side diff"],
+  "galleryBanner": {
+    "color": "#1b2a5c",
+    "theme": "dark"
+  },
+  "keywords": [
+    "intellij",
+    "jetbrains",
+    "git",
+    "commit",
+    "push",
+    "diff",
+    "keymap",
+    "side by side diff"
+  ],
   "homepage": "https://github.com/agrosmar/jetlag#readme",
-  "bugs": { "url": "https://github.com/agrosmar/jetlag/issues" },
+  "bugs": {
+    "url": "https://github.com/agrosmar/jetlag/issues"
+  },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -61,12 +75,14 @@
       {
         "command": "jetlag.push",
         "title": "Push…",
-        "category": "Jetlag"
+        "category": "Jetlag",
+        "icon": "$(repo-push)"
       },
       {
         "command": "jetlag.update",
         "title": "Update Project…",
-        "category": "Jetlag"
+        "category": "Jetlag",
+        "icon": "$(repo-pull)"
       },
       {
         "command": "jetlag.fetch",
@@ -172,6 +188,121 @@
       {
         "command": "jetlag.view.showHistory",
         "title": "Show History"
+      },
+      {
+        "command": "jetlag.commitFile",
+        "title": "Commit File…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.commitDirectory",
+        "title": "Commit Directory…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.add",
+        "title": "Add",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.annotate",
+        "title": "Annotate with Git Blame",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.showHistoryForSelection",
+        "title": "Show History for Selection",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.showCurrentRevision",
+        "title": "Show Current Revision",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.resolveConflicts",
+        "title": "Resolve Conflicts…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.pull",
+        "title": "Pull…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.merge",
+        "title": "Merge…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.abortMerge",
+        "title": "Abort Merge",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.rebase",
+        "title": "Rebase…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.abortRebase",
+        "title": "Abort Rebase",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.continueRebase",
+        "title": "Continue Rebase",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.skipRebase",
+        "title": "Skip Commit in Rebase",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.newBranch",
+        "title": "New Branch…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.newTag",
+        "title": "New Tag…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.resetHead",
+        "title": "Reset HEAD…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.stash",
+        "title": "Stash Changes…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.unstash",
+        "title": "Unstash Changes…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.manageRemotes",
+        "title": "Manage Remotes…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.clone",
+        "title": "Clone…",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.abortRevert",
+        "title": "Abort Revert",
+        "category": "Jetlag"
+      },
+      {
+        "command": "jetlag.abortCherryPick",
+        "title": "Abort Cherry-Pick",
+        "category": "Jetlag"
       }
     ],
     "keybindings": [
@@ -251,54 +382,166 @@
     "submenus": [
       {
         "id": "jetlag.menu",
-        "label": "Git (Jetlag)"
+        "label": "Git"
       }
     ],
     "menus": {
       "jetlag.menu": [
         {
-          "command": "jetlag.commit",
-          "group": "1_commit@1"
+          "command": "jetlag.commitFile",
+          "group": "1_commit@1",
+          "when": "webviewSection == 'file' || !explorerResourceIsFolder && !webviewSection"
+        },
+        {
+          "command": "jetlag.commitDirectory",
+          "group": "1_commit@1",
+          "when": "webviewSection == 'project' || explorerResourceIsFolder && !webviewSection"
+        },
+        {
+          "command": "jetlag.add",
+          "group": "1_commit@2"
+        },
+        {
+          "command": "jetlag.annotate",
+          "group": "2_file@1",
+          "when": "webviewSection == 'file' || !explorerResourceIsFolder && !webviewSection"
         },
         {
           "command": "jetlag.showDiff",
-          "group": "2_diff@1"
+          "group": "2_file@2"
         },
         {
           "command": "jetlag.compareWithRevision",
-          "group": "2_diff@2"
+          "group": "2_file@3"
         },
         {
           "command": "jetlag.compareWithBranch",
-          "group": "2_diff@3"
+          "group": "2_file@4"
         },
         {
           "command": "jetlag.showHistory",
-          "group": "3_history@1"
+          "group": "2_file@5"
+        },
+        {
+          "command": "jetlag.showHistoryForSelection",
+          "group": "2_file@6",
+          "when": "editorFocus && editorHasSelection"
+        },
+        {
+          "command": "jetlag.showCurrentRevision",
+          "group": "2_file@7",
+          "when": "webviewSection == 'file' || !explorerResourceIsFolder && !webviewSection"
         },
         {
           "command": "jetlag.rollback",
-          "group": "4_rollback@1"
+          "group": "2_file@8"
+        },
+        {
+          "command": "jetlag.resolveConflicts",
+          "group": "3_conflicts@1",
+          "when": "jetlag.hasConflicts"
         },
         {
           "command": "jetlag.push",
-          "group": "5_remote@1"
+          "group": "4_remote@1"
+        },
+        {
+          "command": "jetlag.pull",
+          "group": "4_remote@2"
         },
         {
           "command": "jetlag.update",
-          "group": "5_remote@2"
+          "group": "4_remote@3"
+        },
+        {
+          "command": "jetlag.fetch",
+          "group": "4_remote@4"
+        },
+        {
+          "command": "jetlag.merge",
+          "group": "5_merge@1"
+        },
+        {
+          "command": "jetlag.abortMerge",
+          "group": "5_merge@2",
+          "when": "jetlag.merging"
+        },
+        {
+          "command": "jetlag.rebase",
+          "group": "5_merge@3"
+        },
+        {
+          "command": "jetlag.continueRebase",
+          "group": "5_merge@4",
+          "when": "jetlag.rebasing"
+        },
+        {
+          "command": "jetlag.skipRebase",
+          "group": "5_merge@5",
+          "when": "jetlag.rebasing"
+        },
+        {
+          "command": "jetlag.abortRebase",
+          "group": "5_merge@6",
+          "when": "jetlag.rebasing"
+        },
+        {
+          "command": "jetlag.branches",
+          "group": "6_branch@1"
+        },
+        {
+          "command": "jetlag.newBranch",
+          "group": "6_branch@2"
+        },
+        {
+          "command": "jetlag.newTag",
+          "group": "6_branch@3"
+        },
+        {
+          "command": "jetlag.resetHead",
+          "group": "6_branch@4"
+        },
+        {
+          "command": "jetlag.stash",
+          "group": "7_stash@1"
+        },
+        {
+          "command": "jetlag.unstash",
+          "group": "7_stash@2"
+        },
+        {
+          "command": "jetlag.manageRemotes",
+          "group": "8_remotes@1"
+        },
+        {
+          "command": "jetlag.clone",
+          "group": "8_remotes@2"
+        },
+        {
+          "command": "jetlag.showLog",
+          "group": "8_remotes@3"
+        },
+        {
+          "command": "jetlag.abortRevert",
+          "group": "9_abort@1",
+          "when": "jetlag.reverting"
+        },
+        {
+          "command": "jetlag.abortCherryPick",
+          "group": "9_abort@2",
+          "when": "jetlag.cherryPicking"
         }
       ],
       "explorer/context": [
         {
           "submenu": "jetlag.menu",
-          "group": "7_modification@9"
+          "group": "2_workspace@9"
         }
       ],
       "editor/context": [
         {
           "submenu": "jetlag.menu",
-          "group": "9_cutcopypaste@9"
+          "group": "1_modification@9"
         }
       ],
       "editor/title/context": [
@@ -309,9 +552,24 @@
       ],
       "view/title": [
         {
-          "command": "jetlag.refresh",
+          "command": "jetlag.update",
           "when": "view == jetlag.commitView",
           "group": "navigation@1"
+        },
+        {
+          "command": "jetlag.push",
+          "when": "view == jetlag.commitView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "jetlag.refresh",
+          "when": "view == jetlag.commitView",
+          "group": "navigation@3"
+        },
+        {
+          "submenu": "jetlag.menu",
+          "when": "view == jetlag.commitView",
+          "group": "1_git@1"
         }
       ],
       "webview/context": [
@@ -344,6 +602,161 @@
           "command": "jetlag.view.showHistory",
           "when": "webviewId == 'jetlag.commitView' && webviewSection == 'file' && fileKind == 'tracked'",
           "group": "3_history@1"
+        },
+        {
+          "submenu": "jetlag.menu",
+          "when": "webviewId == 'jetlag.commitView' && webviewSection != 'message' && !gitButton",
+          "group": "9_git@1"
+        },
+        {
+          "command": "jetlag.commitDirectory",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "1_commit@1"
+        },
+        {
+          "command": "jetlag.add",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "1_commit@2"
+        },
+        {
+          "command": "jetlag.showDiff",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "2_file@2"
+        },
+        {
+          "command": "jetlag.compareWithRevision",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "2_file@3"
+        },
+        {
+          "command": "jetlag.compareWithBranch",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "2_file@4"
+        },
+        {
+          "command": "jetlag.showHistory",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "2_file@5"
+        },
+        {
+          "command": "jetlag.showHistoryForSelection",
+          "when": "webviewId == 'jetlag.commitView' && gitButton && editorFocus && editorHasSelection",
+          "group": "2_file@6"
+        },
+        {
+          "command": "jetlag.rollback",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "2_file@8"
+        },
+        {
+          "command": "jetlag.resolveConflicts",
+          "when": "webviewId == 'jetlag.commitView' && gitButton && jetlag.hasConflicts",
+          "group": "3_conflicts@1"
+        },
+        {
+          "command": "jetlag.push",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "4_remote@1"
+        },
+        {
+          "command": "jetlag.pull",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "4_remote@2"
+        },
+        {
+          "command": "jetlag.update",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "4_remote@3"
+        },
+        {
+          "command": "jetlag.fetch",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "4_remote@4"
+        },
+        {
+          "command": "jetlag.merge",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "5_merge@1"
+        },
+        {
+          "command": "jetlag.abortMerge",
+          "when": "webviewId == 'jetlag.commitView' && gitButton && jetlag.merging",
+          "group": "5_merge@2"
+        },
+        {
+          "command": "jetlag.rebase",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "5_merge@3"
+        },
+        {
+          "command": "jetlag.continueRebase",
+          "when": "webviewId == 'jetlag.commitView' && gitButton && jetlag.rebasing",
+          "group": "5_merge@4"
+        },
+        {
+          "command": "jetlag.skipRebase",
+          "when": "webviewId == 'jetlag.commitView' && gitButton && jetlag.rebasing",
+          "group": "5_merge@5"
+        },
+        {
+          "command": "jetlag.abortRebase",
+          "when": "webviewId == 'jetlag.commitView' && gitButton && jetlag.rebasing",
+          "group": "5_merge@6"
+        },
+        {
+          "command": "jetlag.branches",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "6_branch@1"
+        },
+        {
+          "command": "jetlag.newBranch",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "6_branch@2"
+        },
+        {
+          "command": "jetlag.newTag",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "6_branch@3"
+        },
+        {
+          "command": "jetlag.resetHead",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "6_branch@4"
+        },
+        {
+          "command": "jetlag.stash",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "7_stash@1"
+        },
+        {
+          "command": "jetlag.unstash",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "7_stash@2"
+        },
+        {
+          "command": "jetlag.manageRemotes",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "8_remotes@1"
+        },
+        {
+          "command": "jetlag.clone",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "8_remotes@2"
+        },
+        {
+          "command": "jetlag.showLog",
+          "when": "webviewId == 'jetlag.commitView' && gitButton",
+          "group": "8_remotes@3"
+        },
+        {
+          "command": "jetlag.abortRevert",
+          "when": "webviewId == 'jetlag.commitView' && gitButton && jetlag.reverting",
+          "group": "9_abort@1"
+        },
+        {
+          "command": "jetlag.abortCherryPick",
+          "when": "webviewId == 'jetlag.commitView' && gitButton && jetlag.cherryPicking",
+          "group": "9_abort@2"
         }
       ],
       "commandPalette": [
@@ -370,6 +783,37 @@
         {
           "command": "jetlag.view.showHistory",
           "when": "false"
+        },
+        {
+          "command": "jetlag.abortMerge",
+          "when": "jetlag.merging"
+        },
+        {
+          "command": "jetlag.abortRebase",
+          "when": "jetlag.rebasing"
+        },
+        {
+          "command": "jetlag.continueRebase",
+          "when": "jetlag.rebasing"
+        },
+        {
+          "command": "jetlag.skipRebase",
+          "when": "jetlag.rebasing"
+        },
+        {
+          "command": "jetlag.abortRevert",
+          "when": "jetlag.reverting"
+        },
+        {
+          "command": "jetlag.abortCherryPick",
+          "when": "jetlag.cherryPicking"
+        }
+      ],
+      "scm/title": [
+        {
+          "submenu": "jetlag.menu",
+          "when": "scmProvider == git",
+          "group": "9_jetlag@1"
         }
       ]
     }

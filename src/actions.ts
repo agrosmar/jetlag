@@ -22,13 +22,13 @@ export class Actions {
 
   // ---------- helpers ----------
 
-  private async shortHead(root: string): Promise<string | undefined> {
+  async shortHead(root: string): Promise<string | undefined> {
     const out = (await git.exec(root, ['rev-parse', '--short=8', 'HEAD'], { allowFail: true })).trim();
     return out || undefined;
   }
 
   /** Resource the command applies to: explorer selection, active editor, or the file open in the diff panel. */
-  private targetUri(arg?: unknown): vscode.Uri | undefined {
+  targetUri(arg?: unknown): vscode.Uri | undefined {
     if (arg instanceof vscode.Uri) return arg;
     const editor = vscode.window.activeTextEditor;
     if (editor && editor.document.uri.scheme === 'file') return editor.document.uri;
@@ -37,12 +37,17 @@ export class Actions {
     return undefined;
   }
 
-  private async pickRepo(arg?: unknown): Promise<GitRepository | undefined> {
+  async pickRepo(arg?: unknown): Promise<GitRepository | undefined> {
     const uri = this.targetUri(arg);
     if (uri) {
       const repo = this.api.getRepository(uri);
       if (repo) return repo;
     }
+    return this.pickProject();
+  }
+
+  /** The only repository of the project, or the one the user picks. */
+  async pickProject(): Promise<GitRepository | undefined> {
     const repos = this.api.repositories;
     if (repos.length === 0) {
       void vscode.window.showWarningMessage('No Git repository is open.');
@@ -115,6 +120,11 @@ export class Actions {
     }
     const root = repo.rootUri.fsPath;
     const rel = git.toRel(root, uri.fsPath);
+    if (await isDirectory(uri)) {
+      const under = this.changesUnder([uri]).filter(c => c.status !== 'unversioned');
+      if (under.length === 0) { notifyInfo('No local changes here.'); return; }
+      return this.showLocalDiff(under[0]);
+    }
     const change = this.model.find(changeKey({ root, path: rel }));
     if (change) return this.showLocalDiff(change);
     const head = await this.shortHead(root);
@@ -142,7 +152,7 @@ export class Actions {
   }
 
   /** Working tree against `rev`: a single file opens directly, a folder or the project lists the changed files first. */
-  private async compareWithRef(root: string, rev: string, title: string, uri: vscode.Uri | undefined): Promise<void> {
+  async compareWithRef(root: string, rev: string, title: string, uri: vscode.Uri | undefined): Promise<void> {
     const rel = uri ? git.toRel(root, uri.fsPath) : '';
     const isFile = !!uri && rel !== '' && (await fs.promises.stat(uri.fsPath).then(s => s.isFile(), () => true));
     if (isFile) {
@@ -187,7 +197,7 @@ export class Actions {
     return pick?.entry;
   }
 
-  private fileTarget(arg?: unknown): { root: string; rel: string } | undefined {
+  fileTarget(arg?: unknown): { root: string; rel: string } | undefined {
     const uri = this.targetUri(arg);
     const repo = uri ? this.api.getRepository(uri) : undefined;
     if (!uri || !repo) {
@@ -200,19 +210,55 @@ export class Actions {
   async compareWithRevision(arg?: unknown): Promise<void> {
     const t = this.fileTarget(arg);
     if (!t) return;
+    const uri = vscode.Uri.file(path.join(t.root, t.rel));
+    if (await isDirectory(uri)) {
+      const entry = await this.pickLogEntry(await git.dirLog(t.root, t.rel), 'Select revision to compare with');
+      if (entry) await this.compareWithRef(t.root, entry.hash, entry.shortHash, uri);
+      return;
+    }
     const entry = await this.pickRevision(t.root, t.rel, 'Select revision to compare with');
     if (!entry) return;
     const exists = await fs.promises.stat(path.join(t.root, t.rel)).then(() => true, () => false);
     DiffPanel.show(this.context, [{ root: t.root, path: t.rel, leftPath: entry.path, leftRev: entry.hash, rightWorkingTree: exists, leftTitle: entry.shortHash, rightTitle: exists ? CURRENT_VERSION : '' }], 0);
   }
 
-  /** File history: picking a commit shows what that commit changed in the file. */
+  private async pickLogEntry(log: git.LogEntry[], placeHolder: string): Promise<git.LogEntry | undefined> {
+    if (log.length === 0) {
+      notifyInfo('No history here.');
+      return undefined;
+    }
+    const pick = await vscode.window.showQuickPick(
+      log.map(e => ({ label: e.subject, description: `${e.shortHash}  ${e.author}  ${e.date}`, entry: e })),
+      { placeHolder, matchOnDescription: true });
+    return pick?.entry;
+  }
+
+  /** History of a file, or of a directory / the whole project: picking a commit shows what it changed there. */
   async showHistory(arg?: unknown): Promise<void> {
     const t = this.fileTarget(arg);
     if (!t) return;
-    const log = await git.fileLog(t.root, t.rel);
+    if (await isDirectory(vscode.Uri.file(path.join(t.root, t.rel)))) {
+      const where = t.rel === '' ? path.basename(t.root) : path.posix.basename(t.rel);
+      const entry = await this.pickLogEntry(await git.dirLog(t.root, t.rel), `History of ${where}`);
+      if (entry) await this.showCommit(t.root, entry, t.rel);
+      return;
+    }
+    await this.showFileLog(t, await git.fileLog(t.root, t.rel), `History of ${path.posix.basename(t.rel)}`);
+  }
+
+  /** History of the selected lines of the active editor (`git log -L`). */
+  async showHistoryForSelection(): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    const t = editor ? this.fileTarget(editor.document.uri) : undefined;
+    if (!editor || !t) return;
+    const sel = editor.selection;
+    const end = sel.end.character === 0 && sel.end.line > sel.start.line ? sel.end.line : sel.end.line + 1;
+    await this.showFileLog(t, await git.lineLog(t.root, t.rel, sel.start.line + 1, end), `History of lines ${sel.start.line + 1}-${end} of ${path.posix.basename(t.rel)}`);
+  }
+
+  private async showFileLog(t: { root: string; rel: string }, log: git.LogEntry[], placeHolder: string): Promise<void> {
     if (log.length === 0) {
-      void vscode.window.showInformationMessage('No history for this file.');
+      notifyInfo('No history for this file.');
       return;
     }
     const specs: DiffSpec[] = log.map((e, i) => {
@@ -230,8 +276,41 @@ export class Actions {
     });
     const pick = await vscode.window.showQuickPick(
       log.map((e, i) => ({ label: e.subject, description: `${e.shortHash}  ${e.author}  ${e.date}`, index: i })),
-      { placeHolder: `History of ${path.posix.basename(t.rel)}`, matchOnDescription: true });
+      { placeHolder, matchOnDescription: true });
     if (pick) DiffPanel.show(this.context, specs, pick.index);
+  }
+
+  /** Opens what a commit changed (under `rel`): one diff per file, reachable with prev/next file. */
+  async showCommit(root: string, entry: { hash: string; shortHash: string }, rel = ''): Promise<void> {
+    const files = await git.filesOfCommit(root, entry.hash, rel);
+    if (files.length === 0) {
+      notifyInfo(`Commit ${entry.shortHash} changed no files here.`);
+      return;
+    }
+    DiffPanel.show(this.context, files.map(f => ({
+      root,
+      path: f.path,
+      leftRev: f.status === 'A' ? undefined : `${entry.hash}^`,
+      rightRev: f.status === 'D' ? undefined : entry.hash,
+      rightWorkingTree: false,
+      leftTitle: f.status === 'A' ? '' : `${entry.shortHash}^`,
+      rightTitle: f.status === 'D' ? '' : entry.shortHash,
+    })), 0);
+  }
+
+  /** Local changes in the given files and under the given directories. */
+  changesUnder(uris: vscode.Uri[]): FileChange[] {
+    const result = new Set<FileChange>();
+    for (const uri of uris) {
+      const repo = this.api.getRepository(uri);
+      if (!repo) continue;
+      const root = repo.rootUri.fsPath;
+      const rel = git.toRel(root, uri.fsPath);
+      for (const c of this.model.all()) {
+        if (c.root === root && (rel === '' || c.path === rel || c.path.startsWith(`${rel}/`))) result.add(c);
+      }
+    }
+    return [...result];
   }
 
   // ---------- rollback ----------
@@ -261,16 +340,19 @@ export class Actions {
     notifyInfo(`${plural(tracked.length, 'file')} rolled back`);
   }
 
-  /** Ctrl+Alt+Z outside the commit window: roll back the current file. */
-  async rollbackCurrent(arg?: unknown): Promise<void> {
-    const t = this.fileTarget(arg);
-    if (!t) return;
-    const change = this.model.find(changeKey({ root: t.root, path: t.rel }));
-    if (!change) {
-      void vscode.window.showInformationMessage('No changes for this file.');
+  /** Ctrl+Alt+Z outside the commit window: roll back the current file, or everything under the selected directories. */
+  async rollbackCurrent(arg?: unknown, all?: unknown): Promise<void> {
+    const uris = selectedUris(arg, all);
+    if (uris.length === 0) {
+      const uri = this.targetUri(arg);
+      if (uri) uris.push(uri);
+    }
+    const changes = this.changesUnder(uris).filter(c => c.status !== 'unversioned');
+    if (changes.length === 0) {
+      notifyInfo('No changes to roll back here.');
       return;
     }
-    await this.rollback([change]);
+    await this.rollback(changes);
   }
 
   async refreshGit(): Promise<void> {
@@ -350,11 +432,6 @@ export class Actions {
     else notifyInfo('Fetch successful: no incoming commits');
   }
 
-  async branches(arg?: unknown): Promise<void> {
-    const repo = await this.pickRepo(arg);
-    if (repo) await vscode.commands.executeCommand('git.checkout', repo.rootUri);
-  }
-
   async showLog(): Promise<void> {
     const commands = await vscode.commands.getCommands(true);
     for (const candidate of ['git-graph.view', 'workbench.scm.history.focus', 'workbench.view.scm']) {
@@ -364,26 +441,14 @@ export class Actions {
       }
     }
   }
+}
 
-  async vcsPopup(arg?: unknown): Promise<void> {
-    const items: (vscode.QuickPickItem & { run?: () => unknown })[] = [
-      { label: 'Commit…', description: 'Ctrl+K', run: () => vscode.commands.executeCommand('jetlag.commit') },
-      { label: 'Push…', description: 'Ctrl+Shift+K', run: () => this.push() },
-      { label: 'Update Project…', description: 'Ctrl+T', run: () => this.update() },
-      { label: 'Fetch', run: () => this.fetch() },
-      { label: '', kind: vscode.QuickPickItemKind.Separator },
-      { label: 'Show Diff', description: 'Ctrl+D in the Commit window', run: () => this.showDiff(arg) },
-      { label: 'Compare with Revision…', run: () => this.compareWithRevision(arg) },
-      { label: 'Compare with Branch or Tag…', run: () => this.compareWithBranch(arg) },
-      { label: 'Show History', run: () => this.showHistory(arg) },
-      { label: 'Rollback…', description: 'Ctrl+Alt+Z', run: () => this.rollbackCurrent(arg) },
-      { label: '', kind: vscode.QuickPickItemKind.Separator },
-      { label: 'Branches…', description: 'Ctrl+Shift+`', run: () => this.branches(arg) },
-      { label: 'Show Git Log', description: 'Alt+9', run: () => this.showLog() },
-      { label: 'Stash Changes…', run: () => vscode.commands.executeCommand('git.stash') },
-      { label: 'Unstash Changes…', run: () => vscode.commands.executeCommand('git.stashPop') },
-    ];
-    const pick = await vscode.window.showQuickPick(items, { title: 'VCS Operations' });
-    await pick?.run?.();
-  }
+/** Explorer commands get the clicked resource and the whole selection. */
+export function selectedUris(arg?: unknown, all?: unknown): vscode.Uri[] {
+  if (Array.isArray(all) && all.length > 0 && all.every(u => u instanceof vscode.Uri)) return all as vscode.Uri[];
+  return arg instanceof vscode.Uri ? [arg] : [];
+}
+
+export function isDirectory(uri: vscode.Uri): Promise<boolean> {
+  return fs.promises.stat(uri.fsPath).then(st => st.isDirectory(), () => false);
 }
