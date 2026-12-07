@@ -67,8 +67,8 @@ export function applyPaletteCss(): void {
   const bg = editorBackground();
   const root = document.documentElement.style;
   for (const t of ['modified', 'inserted', 'deleted'] as DiffType[]) {
-    root.setProperty(`--idea-${t}`, p.color[t]);
-    root.setProperty(`--idea-${t}-pale`, mix(p.color[t], bg, MIDDLE_COLOR_FACTOR));
+    root.setProperty(`--jl-${t}`, p.color[t]);
+    root.setProperty(`--jl-${t}-pale`, mix(p.color[t], bg, MIDDLE_COLOR_FACTOR));
   }
   // DiffLineSeparatorRenderer.createImage: a wave with a quarter-period of `step` and half-height 3.
   const step = Math.max(Math.floor(DIVIDER_WIDTH / 6), 2);
@@ -397,7 +397,7 @@ export class SideBySideViewer {
         if (start !== end) {
           out[side].push({
             range: new monaco.Range(start + 1, 1, end, 1),
-            options: { isWholeLine: true, className: `jl-line idea-${c.type}${ignored ? '-pale' : ''}`, overviewRuler: ruler },
+            options: { isWholeLine: true, className: `jl-line jl-${c.type}${ignored ? '-pale' : ''}`, overviewRuler: ruler },
           });
           // createNonSquashedChangesSeparator: a line between two directly adjoining changes
           if (prev) {

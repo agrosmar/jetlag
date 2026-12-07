@@ -188,7 +188,7 @@ export class UnifiedViewer {
         if (start === end) return;
         out.push({
           range: new monaco.Range(start + 1, 1, end, 1),
-          options: { isWholeLine: true, className: `jl-line idea-${type}${ignored ? '-pale' : ''}`, overviewRuler: { color: palette.stripe[type], position: monaco.editor.OverviewRulerLane.Full } },
+          options: { isWholeLine: true, className: `jl-line jl-${type}${ignored ? '-pale' : ''}`, overviewRuler: { color: palette.stripe[type], position: monaco.editor.OverviewRulerLane.Full } },
         });
       };
       line(b.delStart, b.delEnd, 'deleted');
